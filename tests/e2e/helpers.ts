@@ -24,3 +24,11 @@ export async function answerCurrent(page: Page) {
   await page.getByRole("button", { name: "Kirim jawaban" }).click();
   await expect(page.getByText("Jawaban terkirim.")).toBeVisible();
 }
+
+/** Arc ConfirmMorph ignores a press that lands while the question is still morphing in. */
+export async function confirm(page: Page, name: string) {
+  const button = page.getByRole("button", { name, exact: true });
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(700);
+  await button.click();
+}

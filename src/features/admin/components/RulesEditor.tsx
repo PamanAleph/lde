@@ -167,7 +167,7 @@ export function RulesEditor({ versions }: { versions: RuleVersionRow[] }) {
       ) : null}
 
       <div className="mt-7 flex flex-wrap items-start gap-8">
-        <aside aria-label="Daftar versi" className="min-w-0 flex-[1_1_240px]">
+        <aside aria-label="Daftar versi" className="min-w-0 flex-[1_1_200px]">
           <h2 className="text-base">Riwayat</h2>
           <ol className="mt-2 flex flex-col gap-3">
             {versions.map((v) => (
@@ -193,7 +193,7 @@ export function RulesEditor({ versions }: { versions: RuleVersionRow[] }) {
           </ol>
         </aside>
 
-        <section aria-label="Editor konfigurasi" className="min-w-0 flex-[2_1_380px]">
+        <section aria-label="Editor konfigurasi" className="min-w-0 flex-[2_1_340px]">
           <h2 className="text-[17px]">Draf versi baru, berdasar {active.label}</h2>
           <div className="mt-4 flex flex-col gap-6">
             {KNOBS.map((k) => (
@@ -267,7 +267,7 @@ export function RulesEditor({ versions }: { versions: RuleVersionRow[] }) {
           </div>
         </section>
 
-        <section aria-label="Pratinjau" className="flex min-w-0 flex-[2_1_360px] flex-col gap-4">
+        <section aria-label="Pratinjau" className="flex min-w-0 flex-[3_1_480px] flex-col gap-4">
           <Panel>
             <h2 className="text-[17px]">Berapa sinyal berubah?</h2>
             <p className="mt-0.5 text-[13px] text-text-secondary">Engine dijalankan di memori pada data tersimpan, tanpa menyimpan.</p>

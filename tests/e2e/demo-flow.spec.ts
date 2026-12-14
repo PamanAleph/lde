@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answerCurrent, recordEvents, signIn } from "./helpers";
+import { answerCurrent, confirm, recordEvents, signIn } from "./helpers";
 
 // Needs a seeded database (`pnpm seed` with the same LDE_DB as the dev server).
 test.describe.configure({ mode: "serial" });
@@ -41,7 +41,7 @@ test("student session emits all ten event types and ends with feedback", async (
   await answerCurrent(page);
 
   await page.getByRole("button", { name: "Selesai", exact: true }).click();
-  await page.getByRole("button", { name: "Akhiri" }).click();
+  await confirm(page, "Akhiri");
   await expect(page).toHaveURL(/\/student\/sessions\//);
   await expect(page.getByTestId("feedback")).toBeVisible();
 
@@ -90,8 +90,9 @@ test("admin previews a threshold change and recomputes", async ({ page }) => {
   await expect(page.getByTestId("preview-status")).toHaveText("Pratinjau terbaru");
   await page.getByLabel("Catatan perubahan").fill("uji ambang D4");
   await page.getByRole("button", { name: "Simpan versi baru" }).click();
+  await expect(page.getByText(/tersimpan\. Tekan Hitung ulang/)).toBeVisible();
   await page.getByRole("button", { name: "Hitung ulang" }).last().click();
-  await page.getByRole("button", { name: "Ya, hitung" }).click();
+  await confirm(page, "Ya, hitung");
   await expect(page.getByText(/dihitung ulang dari log event/)).toBeVisible();
 });
 

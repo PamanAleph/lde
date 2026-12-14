@@ -1,11 +1,30 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import type { Role } from "@/shared/domain";
+import { COOKIE_NAME, verifySession } from "./cookie";
+import { setSessionCookie } from "./set-cookie";
+
+/** The demo's fixed accounts: no password by design. */
+const DEMO_USER: Record<Role, string> = {
+  student: "stu_raka",
+  mentor: "mentor_rina",
+  author: "author_demo",
+  admin: "admin_demo",
+};
 
 export async function pickRole(role: Role, redirectTo?: string): Promise<never> {
-  throw new Error("not implemented");
+  if (!Object.hasOwn(DEMO_USER, role)) redirect("/demo?denied=1");
+  const current = await verifySession((await cookies()).get(COOKIE_NAME)?.value);
+  // A guest who jumps back to the student screens stays the same student.
+  const userId = role === "student" && current?.role === "student" ? current.userId : DEMO_USER[role];
+  await setSessionCookie(userId, role);
+  // Same-origin paths only.
+  redirect(redirectTo && /^\/(?![/\\])/.test(redirectTo) ? redirectTo : `/${role}`);
 }
 
 export async function signOut(): Promise<never> {
-  throw new Error("not implemented");
+  (await cookies()).delete(COOKIE_NAME);
+  redirect("/demo");
 }

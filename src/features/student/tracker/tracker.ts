@@ -77,11 +77,25 @@ export class EventTracker {
     if (this.queue.length >= FLUSH_COUNT) void this.flush();
   }
 
-  /** Sends one batch. Only one request is in flight; events are deleted only after a 200. */
+  /**
+   * One batch holds one session, the current one first: the server refuses a whole batch for one bad session,
+   * so leftovers from an earlier session must never travel with new events.
+   */
+  private nextBatch(queue: ClientEvent[]) {
+    const current = this.session.sessionId;
+    const sessionId = queue.some((e) => e.sessionId === current) ? current : queue[0]?.sessionId;
+    return queue.filter((e) => e.sessionId === sessionId).slice(0, MAX_BATCH);
+  }
+
+  private pending() {
+    return this.queue.some((e) => e.sessionId === this.session.sessionId);
+  }
+
+  /** Sends one batch. Only one request is in flight. */
   flush(): Promise<boolean> {
     if (this.inFlight) return this.inFlight;
     if (this.queue.length === 0) return Promise.resolve(true);
-    this.inFlight = this.send(this.queue.slice(0, MAX_BATCH)).finally(() => {
+    this.inFlight = this.send(this.nextBatch(this.queue)).finally(() => {
       this.inFlight = null;
       this.publish();
     });
@@ -103,8 +117,14 @@ export class EventTracker {
         return true;
       }
       if (response.status === 400 || response.status === 403) {
-        // Retrying cannot succeed and would block later events. The IndexedDB copy is kept.
+        // Retrying cannot succeed and would block later events.
         this.drop(ids);
+        // Leftovers of an earlier session can never be delivered: forget them for good.
+        if (batch[0]!.sessionId !== this.session.sessionId) {
+          await removeEvents(ids);
+          return true;
+        }
+        // The current session keeps its IndexedDB copy.
         this.rejected += ids.length;
         this.error = `${this.rejected} event ditolak server`;
         return false;
@@ -121,18 +141,24 @@ export class EventTracker {
     this.queue = this.queue.filter((e) => !sent.has(e.eventId));
   }
 
-  /** Sends everything; false when a batch fails. */
+  /** Sends everything of the current session; false when a batch fails. Leftovers follow on the flush timer. */
   async flushAll() {
     await this.init();
-    while (this.queue.length > 0) if (!(await this.flush())) return false;
+    // A leftover batch may be in flight; its outcome does not matter here.
+    await this.inFlight;
+    while (this.pending()) if (!(await this.flush())) return false;
     return true;
   }
 
   /** For page close. The server ignores duplicates of anything already in flight. */
   beacon() {
-    for (let i = 0; i < this.queue.length; i += MAX_BATCH) {
-      const body = JSON.stringify({ events: this.queue.slice(i, i + MAX_BATCH) });
+    let rest = this.queue;
+    while (rest.length > 0) {
+      const batch = this.nextBatch(rest);
+      const body = JSON.stringify({ events: batch });
       navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }));
+      const sent = new Set(batch.map((e) => e.eventId));
+      rest = rest.filter((e) => !sent.has(e.eventId));
     }
   }
 }

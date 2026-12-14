@@ -185,7 +185,7 @@ function CopyButton({ label, icon, onCopy, reduced, className, focusable = false
     timer.current = window.setTimeout(() => setState("idle"), 1400);
   };
   const glyph = state === "done" ? <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><motion.path d="M4 12l5 5L20 6" initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: motionTokens.duration.standard, ease: [...motionTokens.ease.standard], delay: .04 }} /></svg> : state === "error" ? <X size={14} strokeWidth={2} aria-hidden="true" /> : icon;
-  return <button type="button" tabIndex={focusable ? undefined : -1} className={[styles.action, className].filter(Boolean).join(" ")} data-state={state} aria-label={state === "done" ? "Copied" : state === "error" ? "Copy failed" : label} title={label}
+  return <button type="button" tabIndex={focusable ? undefined : -1} className={[styles.action, className].filter(Boolean).join(" ")} data-state={state} aria-label={state === "done" ? "Tersalin" : state === "error" ? "Gagal menyalin" : label} title={label}
     onClick={event => { event.stopPropagation(); void run(); }}>
     <AnimatePresence initial={false} mode="popLayout">
       <motion.span key={state} className={styles.actionGlyph} initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .85 }}
@@ -366,10 +366,10 @@ export const JsonViewer = forwardRef<HTMLDivElement, JsonViewerProps>(function J
     const text = kind === "path" ? row.id : copyText(row.value, row.type);
     try {
       await writeClipboard(text);
-      setAnnouncement(`Copied ${kind === "path" ? "path" : "value of"} ${row.id}`);
+      setAnnouncement(`${kind === "path" ? "Path" : "Nilai"} ${row.id} tersalin`);
       onCopy?.({ kind, path: row.id, text });
     } catch (error) {
-      setAnnouncement("Copy failed");
+      setAnnouncement("Gagal menyalin");
       throw error;
     }
   };
@@ -443,7 +443,7 @@ export const JsonViewer = forwardRef<HTMLDivElement, JsonViewerProps>(function J
 
   const describe = (row: Row) => {
     const name = row.name === null ? rootName : String(row.name);
-    if (row.kind === "more") return `Show ${Math.min(pageSize, row.hidden ?? 0)} more, ${row.hidden} hidden`;
+    if (row.kind === "more") return `Tampilkan ${Math.min(pageSize, row.hidden ?? 0)} lagi, ${row.hidden} tersembunyi`;
     return isBranch(row.type) ? `${name}, ${row.type}, ${countLabel(row)}` : `${name}: ${primitiveText(row.value, row.type)}`;
   };
 
@@ -451,19 +451,19 @@ export const JsonViewer = forwardRef<HTMLDivElement, JsonViewerProps>(function J
     {searchable || rows.length > 1 ? <div className={styles.toolbar}>
       {searchable ? <label className={styles.search}>
         <Search size={15} strokeWidth={1.75} aria-hidden="true" className={styles.searchIcon} />
-        <input ref={searchRef} type="search" className={styles.input} value={query} placeholder="Search keys and values" aria-label="Search JSON" aria-controls={`${uid}-tree`}
+        <input ref={searchRef} type="search" className={styles.input} value={query} placeholder="Cari kunci dan nilai" aria-label="Cari JSON" aria-controls={`${uid}-tree`}
           onChange={event => onQuery(event.target.value)} onKeyDown={onSearchKeyDown} spellCheck={false} autoComplete="off" />
         <AnimatePresence initial={false}>
           {needle ? <motion.span key="matches" className={styles.matches} initial={reduced ? { opacity: 0 } : { opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={reduced ? { opacity: 0 } : { opacity: 0, x: 6 }} transition={{ duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] }}>
             <span className={styles.count} aria-live="polite">{matchCount ? `${Math.min(matchIndex, matchCount - 1) + 1}/${matchCount}` : "0/0"}</span>
-            <button type="button" className={styles.tool} aria-label="Previous match" disabled={!matchCount} onClick={() => stepMatch(-1)}><ChevronUp size={15} strokeWidth={1.75} aria-hidden="true" /></button>
-            <button type="button" className={styles.tool} aria-label="Next match" disabled={!matchCount} onClick={() => stepMatch(1)}><ChevronDown size={15} strokeWidth={1.75} aria-hidden="true" /></button>
+            <button type="button" className={styles.tool} aria-label="Hasil sebelumnya" disabled={!matchCount} onClick={() => stepMatch(-1)}><ChevronUp size={15} strokeWidth={1.75} aria-hidden="true" /></button>
+            <button type="button" className={styles.tool} aria-label="Hasil berikutnya" disabled={!matchCount} onClick={() => stepMatch(1)}><ChevronDown size={15} strokeWidth={1.75} aria-hidden="true" /></button>
           </motion.span> : null}
         </AnimatePresence>
       </label> : <span className={styles.grow} />}
       <span className={styles.divider} aria-hidden="true" />
-      <button type="button" className={styles.tool} aria-label="Expand all" title="Expand all" onClick={expandAll}><ChevronsUpDown size={15} strokeWidth={1.75} aria-hidden="true" /></button>
-      <button type="button" className={styles.tool} aria-label="Collapse all" title="Collapse all" onClick={collapseAll}><ChevronsDownUp size={15} strokeWidth={1.75} aria-hidden="true" /></button>
+      <button type="button" className={styles.tool} aria-label="Buka semua" title="Buka semua" onClick={expandAll}><ChevronsUpDown size={15} strokeWidth={1.75} aria-hidden="true" /></button>
+      <button type="button" className={styles.tool} aria-label="Tutup semua" title="Tutup semua" onClick={collapseAll}><ChevronsDownUp size={15} strokeWidth={1.75} aria-hidden="true" /></button>
     </div> : null}
 
     <LayoutGroup id={uid}>
@@ -507,8 +507,8 @@ export const JsonViewer = forwardRef<HTMLDivElement, JsonViewerProps>(function J
                         {row.type === "string" ? <>&quot;<Highlight text={row.value as string} needle={mark} current={isCurrentMatch} />&quot;</> : <Highlight text={primitiveText(row.value, row.type)} needle={mark} current={isCurrentMatch} />}
                       </span>}
                   {copyable ? <span className={styles.actions}>
-                    <CopyButton label="Copy value" icon={<Copy size={14} strokeWidth={1.75} aria-hidden="true" />} reduced={reduced} onCopy={() => copy(row, "value")} />
-                    <CopyButton label="Copy path" icon={<Link2 size={14} strokeWidth={1.75} aria-hidden="true" />} reduced={reduced} onCopy={() => copy(row, "path")} />
+                    <CopyButton label="Salin nilai" icon={<Copy size={14} strokeWidth={1.75} aria-hidden="true" />} reduced={reduced} onCopy={() => copy(row, "value")} />
+                    <CopyButton label="Salin path" icon={<Link2 size={14} strokeWidth={1.75} aria-hidden="true" />} reduced={reduced} onCopy={() => copy(row, "path")} />
                   </span> : null}
                 </>}
               </span>
@@ -521,7 +521,7 @@ export const JsonViewer = forwardRef<HTMLDivElement, JsonViewerProps>(function J
     {showPath && activeRow ? <div className={styles.pathBar}>
       <code className={styles.path} title={activeRow.kind === "node" ? activeRow.id : activeRow.parent ?? ""}>{activeRow.kind === "node" ? activeRow.id : activeRow.parent}</code>
       <span className={styles.pathType}>{activeRow.kind === "node" ? isBranch(activeRow.type) ? `${activeRow.type}, ${countLabel(activeRow)}` : activeRow.type : "page"}</span>
-      {copyable && activeRow.kind === "node" ? <CopyButton key={activeRow.id} focusable className={styles.pathCopy} label="Copy path" icon={<Copy size={14} strokeWidth={1.75} aria-hidden="true" />} reduced={reduced} onCopy={() => copy(activeRow, "path")} /> : null}
+      {copyable && activeRow.kind === "node" ? <CopyButton key={activeRow.id} focusable className={styles.pathCopy} label="Salin path" icon={<Copy size={14} strokeWidth={1.75} aria-hidden="true" />} reduced={reduced} onCopy={() => copy(activeRow, "path")} /> : null}
     </div> : null}
     <span className={styles.srOnly} role="status">{announcement}</span>
   </div>;

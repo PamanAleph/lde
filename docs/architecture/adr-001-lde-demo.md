@@ -393,3 +393,11 @@ startGuest(): Promise<ActionResult<{examId:string}>>; // purges >24h guests, cre
 
 ## 9. Additions beyond PRD (need PM ack)
 "worse" = SPT lower than at decision time; slow segment without D3 flag still gives a D3 card; `kalibrasi` also excluded from D4; `disruptedFactor`, `reliabilityFast`, `segments` added to config so no threshold is hard-coded.
+
+## 10. Implementation notes (backend)
+
+- `getDb()` returns `Promise<Db>`: the PGlite path migrates before first use. `LDE_DB=pglite-memory` is the in-memory variant used by integration tests.
+- A `D1_VERIFY` flag suppresses `D1` for the same student and topic: mostly-correct fast answers are not guessing.
+- `processSession` returns all of the student's answers (a new session moves their median ratio), and the pipeline refreshes item statistics before scoring against them.
+- `POST /api/demo/reset` also refuses cross-site requests. `GET /api/mentor/feed` returns 400 for a bad `since`.
+- Added scripts: `scripts/migrate.ts` (`pnpm db:migrate`), `pnpm check`.

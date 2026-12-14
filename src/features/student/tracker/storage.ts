@@ -29,6 +29,24 @@ async function run(mode: IDBTransactionMode, work: (store: IDBObjectStore) => vo
   });
 }
 
+// IndexedDB writes may not commit while the page is closing and a beacon gives no receipt, so session_end is
+// also written synchronously here: a reload must not resume a session that was already closed.
+const END_KEY = "lde-ended:";
+
+export function saveEndMarker(event: ClientEvent) {
+  try {
+    sessionStorage.setItem(END_KEY + event.sessionId, JSON.stringify(event));
+  } catch {}
+}
+
+export function loadEndMarker(sessionId: string): ClientEvent | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(END_KEY + sessionId) ?? "null") as ClientEvent | null;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveEvent(event: ClientEvent) {
   try {
     await run("readwrite", (store) => store.put(event));

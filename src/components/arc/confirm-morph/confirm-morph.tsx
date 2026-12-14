@@ -242,12 +242,12 @@ export function ConfirmMorph({
       }
       if (token !== run.current) return;
     }
-    if (kind === "undo") { go("idle"); setAnnouncement("Undone"); return; }
+    if (kind === "undo") { go("idle"); setAnnouncement("Diurungkan"); return; }
     go("done");
     setAnnouncement(onUndo ? `${doneLabel}. ${undoLabel} is available.` : doneLabel);
   }, [doneLabel, errorLabel, go, onConfirm, onUndo, pendingLabel, undoLabel, undoingLabel]);
 
-  const cancel = useCallback(() => { onCancel?.(); toIdle(); setAnnouncement("Cancelled"); }, [onCancel, toIdle]);
+  const cancel = useCallback(() => { onCancel?.(); toIdle(); setAnnouncement("Dibatalkan"); }, [onCancel, toIdle]);
   const expire = useRef(() => {});
   useLayoutEffect(() => { expire.current = () => { if (live.current.state === "confirming") cancel(); else toIdle(); }; });
 
@@ -406,7 +406,7 @@ export function ConfirmMorph({
         <Part reduced={reduced} className={styles.prompt}><span id={promptId}>{shownPrompt}</span></Part>
         <Part reduced={reduced}><button type="button" className={styles.secondary} onClick={cancel}>{cancelLabel}</button></Part>
         <Part reduced={reduced}>{confirmButton}</Part>
-        {confirmMode === "hold" && <span id={holdHintId} className={styles.srOnly}>Press and hold</span>}
+        {confirmMode === "hold" && <span id={holdHintId} className={styles.srOnly}>Tekan dan tahan</span>}
       </>;
       case "counting": return <>
         <Part reduced={reduced} className={styles.status}>

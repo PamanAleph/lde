@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadEvents, removeEvents } from "@/features/student/tracker/storage";
+import { loadEndMarker, loadEvents, removeEvents } from "@/features/student/tracker/storage";
 import { EventTracker } from "@/features/student/tracker/tracker";
 import type { ClientEvent } from "@/shared/events";
 
 vi.mock("@/features/student/tracker/storage", () => ({
   loadEvents: vi.fn(),
+  loadEndMarker: vi.fn(),
+  saveEndMarker: vi.fn(),
   saveEvent: vi.fn(),
   removeEvents: vi.fn(),
 }));
@@ -42,8 +44,29 @@ beforeEach(() => {
   sent.length = 0;
   vi.mocked(loadEvents).mockResolvedValue([stale]);
   vi.mocked(removeEvents).mockReset();
+  vi.mocked(loadEndMarker).mockReturnValue(null);
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("tracker after the session was closed", () => {
+  const end = { ...stale, eventId: "end-1", sessionId: "new", type: "session_end" } as unknown as ClientEvent;
+  const make = () => new EventTracker({ sessionId: "new", studentId: "student", nextSeq: 1 });
+
+  it("does not resume when session_end is still buffered", async () => {
+    vi.mocked(loadEvents).mockResolvedValue([end]);
+    expect(await make().init()).toBe("ended");
+  });
+
+  it("resends a session_end that only the marker kept", async () => {
+    server(() => 200);
+    vi.mocked(loadEvents).mockResolvedValue([]);
+    vi.mocked(loadEndMarker).mockReturnValue(end);
+    const t = make();
+    expect(await t.init()).toBe("ended");
+    expect(await t.flushAll()).toBe(true);
+    expect(sent).toEqual([["new"]]);
+  });
+});
 
 describe("tracker with leftovers from an earlier session", () => {
   it("sends one session per batch, current session first", async () => {

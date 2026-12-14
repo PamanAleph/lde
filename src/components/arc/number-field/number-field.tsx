@@ -446,7 +446,7 @@ export function NumberField({ label, value, defaultValue = 0, onValueChange, min
   const outside: 1 | -1 | 0 = typed === null ? 0 : typed > max ? 1 : typed < min && underWarn ? -1 : 0;
   const noteEdge = limitHint ? outside || pushed : 0;
   const noteLimit = noteEdge > 0 ? max : min;
-  const noteText = !noteEdge ? "" : typeof limitHint === "function" ? limitHint(noteEdge > 0 ? "max" : "min", noteLimit) : `${noteEdge > 0 ? "Max" : "Min"} ${spoken(noteLimit)}`;
+  const noteText = !noteEdge ? "" : typeof limitHint === "function" ? limitHint(noteEdge > 0 ? "max" : "min", noteLimit) : `${noteEdge > 0 ? "Maks" : "Min"} ${spoken(noteLimit)}`;
   const describedBy = [hintId, outside && limitHint ? limitId : undefined].filter(Boolean).join(" ") || undefined;
 
   return <div className={styles.field} data-size={size}>

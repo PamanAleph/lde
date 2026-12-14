@@ -30,6 +30,7 @@ export function useSession(view: SessionView) {
   const seenRef = useRef(new Set<string>(view.answeredIds));
   const awayRef = useRef<number | null>(null);
   const endedRef = useRef(false);
+  const closedRef = useRef(false);
   const startedRef = useRef(false);
   const leaveTimer = useRef<number | undefined>(undefined);
 
@@ -53,19 +54,42 @@ export function useSession(view: SessionView) {
     [tracker, view.questions],
   );
 
+  const deliver = useCallback(
+    async (reason: EndReason) => {
+      setSendFailed(false);
+      if (!(await tracker.flushAll())) {
+        setSendFailed(true);
+        return;
+      }
+      const feedback = `/student/sessions/${view.sessionId}`;
+      if (closedRef.current) router.replace(feedback);
+      else router.push(reason === "ditinggalkan" ? "/student" : feedback);
+    },
+    [tracker, router, view.sessionId],
+  );
+
+  /** The session was closed by leaving the page: send what is left and show the result, never resume. */
+  const leave = useCallback(() => {
+    endedRef.current = true;
+    closedRef.current = true;
+    setEnding("ditinggalkan");
+    void deliver("ditinggalkan");
+  }, [deliver]);
+
   // Restore the buffer first so seq continues correctly, then session_start and the first question.
   useEffect(() => {
-    void tracker.init().then((fresh) => {
+    void tracker.init().then((status) => {
       if (startedRef.current || endedRef.current) return;
+      if (status === "ended") return leave();
       startedRef.current = true;
-      if (fresh) {
+      if (status === "fresh") {
         tracker.emit("session_start", { examId: view.examId, mode: view.mode, timeLimitSec: view.timeLimitSec });
       }
       show(indexRef.current);
       setStarted(true);
       void tracker.flush();
     });
-  }, [tracker, view, show]);
+  }, [tracker, view, show, leave]);
 
   const close = useCallback(
     (reason: EndReason) => {
@@ -75,18 +99,6 @@ export function useSession(view: SessionView) {
       return true;
     },
     [tracker],
-  );
-
-  const deliver = useCallback(
-    async (reason: EndReason) => {
-      setSendFailed(false);
-      if (!(await tracker.flushAll())) {
-        setSendFailed(true);
-        return;
-      }
-      router.push(reason === "ditinggalkan" ? "/student" : `/student/sessions/${view.sessionId}`);
-    },
-    [tracker, router, view.sessionId],
   );
 
   const end = useCallback(
@@ -127,7 +139,7 @@ export function useSession(view: SessionView) {
     };
     // Restored from the back/forward cache: pagehide already closed the session.
     const restored = (e: PageTransitionEvent) => {
-      if (e.persisted) router.refresh();
+      if (e.persisted && endedRef.current) leave();
     };
 
     document.addEventListener("visibilitychange", visibility);
@@ -144,7 +156,7 @@ export function useSession(view: SessionView) {
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", restored);
     };
-  }, [tracker, view, router, close, end]);
+  }, [tracker, view, close, end, leave]);
 
   // Client-side navigation away (no pagehide). Deferred so a Strict Mode remount can cancel it.
   useEffect(() => {

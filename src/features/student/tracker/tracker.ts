@@ -1,6 +1,6 @@
 import { ulid } from "ulid";
 import { MAX_BATCH, type ClientEvent, type EventType } from "@/shared/events";
-import { loadEvents, removeEvents, saveEvent } from "./storage";
+import { loadEndMarker, loadEvents, removeEvents, saveEndMarker, saveEvent } from "./storage";
 
 export const APP_VERSION = "0.1.0";
 export const FLUSH_MS = 5000;
@@ -11,6 +11,9 @@ const ENDPOINT = "/api/events";
 export type PayloadOf<T extends EventType> = Extract<ClientEvent, { type: T }>["payload"];
 export type TrackerState = { log: ClientEvent[]; queued: number; error: string | null };
 
+/** "ended": this session already emitted session_end, so it must not be resumed. */
+export type SessionStatus = "fresh" | "resume" | "ended";
+
 export const emptyState: TrackerState = { log: [], queued: 0, error: null };
 
 export class EventTracker {
@@ -20,7 +23,7 @@ export class EventTracker {
   private inFlight: Promise<boolean> | null = null;
   private rejected = 0;
   private error: string | null = null;
-  private ready: Promise<boolean> | null = null;
+  private ready: Promise<SessionStatus> | null = null;
   private listeners = new Set<() => void>();
   private state: TrackerState = emptyState;
 
@@ -40,9 +43,11 @@ export class EventTracker {
     this.listeners.forEach((l) => l());
   }
 
-  /** Restores unsent events from IndexedDB. Resolves true when this session has not emitted anything yet. */
+  /** Restores unsent events from IndexedDB, plus a session_end that may not have reached it. */
   init() {
     this.ready ??= loadEvents().then((stored) => {
+      const marker = loadEndMarker(this.session.sessionId);
+      if (marker && !stored.some((e) => e.eventId === marker.eventId)) stored = [...stored, marker];
       // Events of another student would be refused by the server, so they stay untouched.
       const mine = stored.filter((e) => e.studentId === this.session.studentId);
       const known = new Set(this.queue.map((e) => e.eventId));
@@ -53,7 +58,8 @@ export class EventTracker {
       this.seq = Math.max(this.seq, ...current.map((e) => e.seq + 1));
       this.log = current.sort((a, b) => b.seq - a.seq);
       this.publish();
-      return this.seq === 1;
+      if (current.some((e) => e.type === "session_end")) return "ended";
+      return this.seq === 1 ? "fresh" : "resume";
     });
     return this.ready;
   }
@@ -72,6 +78,7 @@ export class EventTracker {
     } as ClientEvent;
     this.queue.push(event);
     this.log = [event, ...this.log].slice(0, LOG_LIMIT);
+    if (event.type === "session_end") saveEndMarker(event);
     void saveEvent(event);
     this.publish();
     if (this.queue.length >= FLUSH_COUNT) void this.flush();

@@ -104,7 +104,7 @@ function copyText(value: unknown, type: JsonValueType) {
   return primitiveText(value, type);
 }
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-const countLabel = (row: { type: JsonValueType; count: number }) => row.type === "array" ? plural(row.count, "item", "items") : plural(row.count, "key", "keys");
+const countLabel = (row: { type: JsonValueType; count: number }) => row.type === "array" ? plural(row.count, "item", "item") : plural(row.count, "kunci", "kunci");
 
 /** Every container path, for expand all. */
 function allBranches(data: unknown, rootName: string) {
@@ -520,7 +520,7 @@ export const JsonViewer = forwardRef<HTMLDivElement, JsonViewerProps>(function J
 
     {showPath && activeRow ? <div className={styles.pathBar}>
       <code className={styles.path} title={activeRow.kind === "node" ? activeRow.id : activeRow.parent ?? ""}>{activeRow.kind === "node" ? activeRow.id : activeRow.parent}</code>
-      <span className={styles.pathType}>{activeRow.kind === "node" ? isBranch(activeRow.type) ? `${activeRow.type}, ${countLabel(activeRow)}` : activeRow.type : "page"}</span>
+      <span className={styles.pathType}>{activeRow.kind === "node" ? isBranch(activeRow.type) ? `${activeRow.type}, ${countLabel(activeRow)}` : activeRow.type : "halaman"}</span>
       {copyable && activeRow.kind === "node" ? <CopyButton key={activeRow.id} focusable className={styles.pathCopy} label="Salin path" icon={<Copy size={14} strokeWidth={1.75} aria-hidden="true" />} reduced={reduced} onCopy={() => copy(activeRow, "path")} /> : null}
     </div> : null}
     <span className={styles.srOnly} role="status">{announcement}</span>

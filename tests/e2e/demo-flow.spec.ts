@@ -50,6 +50,21 @@ test("student session emits all ten event types and ends with feedback", async (
   expect(seqs).toEqual(seqs.map((_, i) => i + 1));
 });
 
+for (const beacon of ["delivered", "failed"]) {
+  test(`reload closes the session, keeps its answers and does not resume it (beacon ${beacon})`, async ({ page }) => {
+    if (beacon === "failed") await page.addInitScript(() => void (navigator.sendBeacon = () => false));
+    await signIn(page, "Siswa");
+    await page.getByRole("button", { name: /^(Ulangi|Mulai) / }).first().click();
+    await expect(page).toHaveURL(/\/student\/session\//);
+    const id = page.url().split("/").pop();
+    await answerCurrent(page);
+    await page.reload();
+    await expect(page).toHaveURL(new RegExp(`/student/sessions/${id}`));
+    await expect(page.getByTestId("feedback")).toBeVisible();
+    await expect(page.getByRole("img", { name: /^(benar|salah)$/ })).toHaveCount(1);
+  });
+}
+
 test("mentor decides on a signal and can undo it", async ({ page }) => {
   await signIn(page, "Mentor");
   const card = page.getByTestId("signal-card").first();

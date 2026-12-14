@@ -16,6 +16,27 @@ describe("time", () => {
     expect(a.ratioRaw).toBeCloseTo(30 / 40, 3);
   });
 
+  it("freezes the answer at its first submit", () => {
+    const [first, second] = [question("a"), question("b")];
+    const events = sessionEvents("s", 1, [
+      { q: first, pick: 0, sec: 30 },
+      { q: second, pick: true, sec: 30 },
+    ]);
+    const last = events.at(-1)!;
+    const late = (seq: number, type: string, payload: object) =>
+      ({ ...last, eventId: `late${seq}`, seq: last.seq + seq, monoMs: last.monoMs + seq * 1000, type, payload }) as never;
+    const after = [
+      late(1, "question_revisited", { questionId: "a" }),
+      late(2, "help_opened", { questionId: "a", helpType: "petunjuk" }),
+      late(3, "focus_regained", { questionId: "a", awayMs: 20_000 }),
+      late(4, "option_selected", { questionId: "a", optionId: "a_ok", displayIndex: 0, selectionIndex: 2 }),
+      late(5, "answer_submitted", { questionId: "a", optionId: "a_ok", isCorrect: true }),
+    ];
+    const [a] = run([[...events, ...after]], [first, second]).answers;
+    expect(a).toMatchObject({ isCorrect: false, helpUsed: false, changes: 0, optionId: "a_w0" });
+    expect(a.activeSec).toBeCloseTo(30, 3);
+  });
+
   it("keeps exactly 5x the median and cuts anything above, marked disrupted", () => {
     const [at] = runOne([{ q: question("q"), pick: true, sec: 200 }]).answers;
     expect([at.activeSec, at.disrupted]).toEqual([200, false]);

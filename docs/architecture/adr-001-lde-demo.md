@@ -204,7 +204,7 @@ export function previewCounts(rules:RuleConfig): Promise<Record<SignalKind,numbe
 export function resetToSeed(seed:number): Promise<{ms:number}>;
 export function deleteExpiredGuests(olderThanHours:number): Promise<void>;
 ```
-`ingestEvents`, one transaction: lock session rows (`for update`); reject if any session is not `studentId`'s; set isCorrect; `insert ... on conflict do nothing returning`; if the session has ended (session_end now or earlier) and something was inserted, set endedAt/endReason, lock the cohort row, run `processSession`, replace derived rows for that student's touched topics, refresh item_stats for its questions. Late batches therefore reprocess correctly.
+`ingestEvents`, one transaction: lock session rows (`for update`); reject if any session is not `studentId`'s; set isCorrect; `insert ... on conflict do nothing returning`; if the session has ended (session_end now or earlier) and something was inserted, set endedAt/endReason, lock the cohort row, run `processSession`, replace derived rows for that student's touched topics, refresh item_stats for its questions. Late batches therefore reprocess correctly. The end closes the session: once `session_end` is stored, events with `seq >=` its seq, or reusing a stored seq, are skipped silently (counted as `duplicates`, never 400); the same cut applies to events after the end inside one batch. Version, option order, position and display index come from `sessions.snapshot`, not from the client. The first `answer_submitted` per question wins and nothing after it changes that answer.
 
 `recompute` deletes and rewrites derived rows of that version only. Preview and recompute both call `recomputeAll`, so counts match. Counts = all signals by kind (not capped).
 
@@ -400,4 +400,8 @@ startGuest(): Promise<ActionResult<{examId:string}>>; // purges >24h guests, cre
 - A `D1_VERIFY` flag suppresses `D1` for the same student and topic: mostly-correct fast answers are not guessing.
 - `processSession` returns all of the student's answers (a new session moves their median ratio), and the pipeline refreshes item statistics before scoring against them.
 - `POST /api/demo/reset` also refuses cross-site requests. `GET /api/mentor/feed` returns 400 for a bad `since`.
+- An open `D1_VERIFY` card and flag are kept when the same rule version is reprocessed, until the mentor decides. A new rule version starts from its own detections, so preview counts still match.
+- `MyData.labels[].flagId` is an opaque keyed hash of the flag id.
+- Guest cleanup rebuilds `item_stats` for every rule version in the same transaction.
+- Feed `newIds` includes cards with evidence newer than `since`.
 - Added scripts: `scripts/migrate.ts` (`pnpm db:migrate`), `pnpm check`.

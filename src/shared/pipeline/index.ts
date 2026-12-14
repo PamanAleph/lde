@@ -12,6 +12,7 @@ import {
   signalStatus,
   type EngineConfig,
   type EngineQuestion,
+  type Flag,
   type Signal,
   type StoredEvent,
 } from "@/shared/engine";
@@ -103,6 +104,35 @@ function finishSignals(
   });
 }
 
+/**
+ * "Perlu dicek mentor" stays until the mentor decides, even when later answers no longer trigger it.
+ * Keeps the open card and its flag from the previous write of the same rule version.
+ */
+function keepOpenVerify(
+  result: { signals: Signal[]; flags: Flag[] },
+  previousSignals: Signal[],
+  previousFlags: Flag[],
+  perStudent: number,
+): { signals: Signal[]; flags: Flag[] } {
+  const raised = new Set(result.signals.map((s) => s.matchKey));
+  const kept = previousSignals.filter((s) => s.kind === "D1_VERIFY" && s.status === "open" && !raised.has(s.matchKey));
+  if (!kept.length) return result;
+  const flagged = new Set(result.flags.map((f) => f.matchKey));
+  const keys = new Set(kept.map((s) => s.matchKey));
+  const count = new Map<string, number>();
+  const signals = [...result.signals, ...kept]
+    .sort((a, b) => Number(b.kind === "D1_VERIFY") - Number(a.kind === "D1_VERIFY") || b.priority - a.priority)
+    .filter((s) => {
+      const n = (count.get(s.studentId) ?? 0) + 1;
+      count.set(s.studentId, n);
+      return n <= perStudent;
+    });
+  return {
+    signals,
+    flags: [...result.flags, ...previousFlags.filter((f) => keys.has(f.matchKey) && !flagged.has(f.matchKey))],
+  };
+}
+
 /** Rebuilds every derived table of one rule version from the events. Does not activate. */
 async function rebuild(tx: Db, ruleVersionId: string) {
   const [version] = await tx.select().from(t.ruleVersions).where(eq(t.ruleVersions.id, ruleVersionId));
@@ -114,20 +144,19 @@ async function rebuild(tx: Db, ruleVersionId: string) {
     result.answers.filter((a) => input.liveSessions.has(a.sessionId)).map((a) => `${a.studentId}:${a.topicId}`),
   );
   const previous = await tx.select().from(t.signals).where(eq(t.signals.ruleVersionId, ruleVersionId));
-  const signals = finishSignals(
-    result.signals,
-    liveTopics,
+  const finished = finishSignals(result.signals, liveTopics, previous, await newestFeedback(tx), version.config, null);
+  const { signals, flags } = keepOpenVerify(
+    { signals: finished, flags: result.flags },
     previous,
-    await newestFeedback(tx),
-    version.config,
-    null,
+    await tx.select().from(t.flags).where(eq(t.flags.ruleVersionId, ruleVersionId)),
+    version.config.limits.perStudent,
   );
   for (const table of [t.answerFeatures, t.topicScores, t.flags, t.signals, t.itemStats]) {
     await tx.delete(table).where(eq(table.ruleVersionId, ruleVersionId));
   }
   await insertMany(tx, t.answerFeatures, result.answers);
   await insertMany(tx, t.topicScores, result.topicScores);
-  await insertMany(tx, t.flags, result.flags);
+  await insertMany(tx, t.flags, flags);
   await insertMany(tx, t.signals, signals);
   await insertMany(tx, t.itemStats, result.itemStats);
   return { sessions: new Set(input.events.map((e) => e.sessionId)).size, signals: signals.length };
@@ -201,13 +230,23 @@ async function processEnded(tx: Db, studentId: string, sessionIds: string[]) {
       result.answers.filter((a) => liveIds.has(a.sessionId)).map((a) => `${studentId}:${a.topicId}`),
     );
     const mine = and(eq(t.signals.studentId, studentId), eq(t.signals.ruleVersionId, rv));
-    const signals = finishSignals(
+    const previous = await tx.select().from(t.signals).where(mine);
+    const finished = finishSignals(
       result.signals,
       liveTopics,
-      await tx.select().from(t.signals).where(mine),
+      previous,
       await newestFeedback(tx),
       version.config,
       new Date().toISOString(),
+    );
+    const { signals, flags } = keepOpenVerify(
+      { signals: finished, flags: result.flags },
+      previous,
+      await tx
+        .select()
+        .from(t.flags)
+        .where(and(eq(t.flags.studentId, studentId), eq(t.flags.ruleVersionId, rv))),
+      version.config.limits.perStudent,
     );
 
     for (const table of [t.answerFeatures, t.topicScores, t.flags, t.signals]) {
@@ -215,7 +254,7 @@ async function processEnded(tx: Db, studentId: string, sessionIds: string[]) {
     }
     await insertMany(tx, t.answerFeatures, result.answers);
     await insertMany(tx, t.topicScores, result.topicScores);
-    await insertMany(tx, t.flags, result.flags);
+    await insertMany(tx, t.flags, flags);
     await insertMany(tx, t.signals, signals);
     for (const s of fresh) {
       await tx
@@ -230,6 +269,60 @@ async function processEnded(tx: Db, studentId: string, sessionIds: string[]) {
     }
     await insertMany(tx, t.itemStats, fresh);
   }
+}
+
+/**
+ * Once a session has ended its result (and the keys behind it) is visible, so nothing may be added
+ * after the end. Skips, without an error, events at or past the end's seq and, when the end is
+ * already stored, events reusing a stored seq. Missing lower-seq events still arrive late.
+ */
+async function withoutStale(tx: Db, sessionIds: string[], events: ClientEvent[]): Promise<ClientEvent[]> {
+  const stored = await tx
+    .select({ sessionId: t.events.sessionId, seq: t.events.seq, type: t.events.type })
+    .from(t.events)
+    .where(inArray(t.events.sessionId, sessionIds));
+  const keep = new Set<ClientEvent>();
+  for (const id of sessionIds) {
+    const own = stored.filter((e) => e.sessionId === id);
+    const batch = events.filter((e) => e.sessionId === id).sort((a, b) => a.seq - b.seq);
+    const storedEnds = own.filter((e) => e.type === "session_end").map((e) => e.seq);
+    const closed = storedEnds.length > 0;
+    const batchEnd = batch.find((e) => e.type === "session_end");
+    const endSeq = closed ? Math.min(...storedEnds) : (batchEnd?.seq ?? Infinity);
+    const taken = new Set(closed ? own.map((e) => e.seq) : []);
+    for (const e of batch) {
+      if (!closed && e === batchEnd) keep.add(e);
+      else if (e.seq < endSeq && !taken.has(e.seq)) {
+        keep.add(e);
+        if (closed) taken.add(e.seq);
+      }
+    }
+  }
+  return events.filter((e) => keep.has(e));
+}
+
+/** The session snapshot, not the client, says which version, order and position were shown. */
+function trustedPayload(
+  e: ClientEvent,
+  session: typeof t.sessions.$inferSelect,
+  correct: Map<string, boolean>,
+): Record<string, unknown> {
+  if (e.type === "session_start") {
+    return { ...e.payload, examId: session.examId, mode: session.mode, timeLimitSec: session.timeLimitSec };
+  }
+  if (e.type === "session_end") return e.payload;
+  const index = session.snapshot.findIndex((q) => q.questionId === e.payload.questionId);
+  const item = session.snapshot[index];
+  if (!item) throw new PipelineError("invalid", "Soal tidak ada pada sesi ini");
+  if (e.type === "question_shown") {
+    return { ...e.payload, questionVersion: item.version, optionOrder: item.optionOrder, position: index + 1 };
+  }
+  if (e.type !== "option_selected" && e.type !== "answer_submitted") return e.payload;
+  const displayIndex = item.optionOrder.indexOf(e.payload.optionId);
+  if (displayIndex < 0) throw new PipelineError("invalid", "Jawaban tidak ada pada sesi ini");
+  return e.type === "option_selected"
+    ? { ...e.payload, displayIndex }
+    : { ...e.payload, isCorrect: correct.get(e.payload.optionId) === true };
 }
 
 /**
@@ -252,34 +345,18 @@ export async function ingestEvents(
     }
     const byId = new Map(sessions.map((s) => [s.id, s]));
 
-    const optionIds = events.flatMap((e) => (e.type === "answer_submitted" ? [e.payload.optionId] : []));
+    const fresh = await withoutStale(tx, ids, events);
+
+    const optionIds = fresh.flatMap((e) => (e.type === "answer_submitted" ? [e.payload.optionId] : []));
     const options = optionIds.length ? await tx.select().from(t.options).where(inArray(t.options.id, optionIds)) : [];
-    const option = new Map(options.map((o) => [o.id, o]));
+    const correct = new Map(options.map((o) => [o.id, o.isCorrect]));
 
     const serverTs = new Date().toISOString();
-    const rows = events.map((e) => {
-      let payload: Record<string, unknown> = e.payload;
-      if (e.type === "answer_submitted") {
-        const item = byId.get(e.sessionId)!.snapshot.find((q) => q.questionId === e.payload.questionId);
-        const chosen = option.get(e.payload.optionId);
-        if (!item || !chosen || !item.optionOrder.includes(chosen.id)) {
-          throw new PipelineError("invalid", "Jawaban tidak ada pada sesi ini");
-        }
-        payload = { ...e.payload, isCorrect: chosen.isCorrect };
-      } else if ("questionId" in e.payload) {
-        const qid = e.payload.questionId;
-        if (!byId.get(e.sessionId)!.snapshot.some((q) => q.questionId === qid)) {
-          throw new PipelineError("invalid", "Soal tidak ada pada sesi ini");
-        }
-      }
-      return { ...e, payload, serverTs };
-    });
+    const rows = fresh.map((e) => ({ ...e, payload: trustedPayload(e, byId.get(e.sessionId)!, correct), serverTs }));
 
-    const inserted = await tx
-      .insert(t.events)
-      .values(rows)
-      .onConflictDoNothing()
-      .returning({ sessionId: t.events.sessionId });
+    const inserted = rows.length
+      ? await tx.insert(t.events).values(rows).onConflictDoNothing().returning({ sessionId: t.events.sessionId })
+      : [];
 
     const changed = [...new Set(inserted.map((r) => r.sessionId))].sort();
     if (changed.length) {
@@ -389,7 +466,26 @@ export async function deleteExpiredGuests(olderThanHours: number): Promise<void>
       await tx.delete(table).where(inArray(table.studentId, ids));
     }
     await tx.delete(t.users).where(inArray(t.users.id, ids));
+    await rebuildItemStats(tx);
   });
+}
+
+/** Recomputes item_stats of every rule version from the answers that are left. */
+async function rebuildItemStats(tx: Db) {
+  const questions = await loadQuestions(tx);
+  const fixtures = new Set(
+    (await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.kind, "fixture"))).map((u) => u.id),
+  );
+  for (const version of await tx.select().from(t.ruleVersions)) {
+    const answers = await tx.select().from(t.answerFeatures).where(eq(t.answerFeatures.ruleVersionId, version.id));
+    const stats = computeItemStats(
+      answers.filter((a) => !fixtures.has(a.studentId)),
+      questions,
+      configOf(version),
+    );
+    await tx.delete(t.itemStats).where(eq(t.itemStats.ruleVersionId, version.id));
+    await insertMany(tx, t.itemStats, stats);
+  }
 }
 
 export const newId = (prefix: string) => `${prefix}_${ulid()}`;

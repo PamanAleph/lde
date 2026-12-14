@@ -24,9 +24,13 @@ const SUPPORT: Record<SignalKind, string> = {
 
 export async function buildDraft(scope: Scope, studentId: string) {
   const name = scope.members.get(studentId)!.displayName;
-  const approved = (await cohortFeedback(scope)).filter(
-    (f) => f.matchKey.startsWith(`${studentId}:`) && (f.verdict === "agree" || f.verdict === "done"),
+  // Only the newest verdict on a suggestion counts.
+  const newest = new Map(
+    (await cohortFeedback(scope)).filter((f) => f.matchKey.startsWith(`${studentId}:`)).map((f) => [f.matchKey, f]),
   );
+  const approved = [...newest.values()]
+    .filter((f) => f.verdict === "agree" || f.verdict === "done")
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const scores = await scope.db
     .select()
     .from(t.topicScores)
@@ -46,10 +50,14 @@ export async function buildDraft(scope: Scope, studentId: string) {
   const support = kind ? `Di rumah: ${SUPPORT[kind]}` : "Di rumah: tanyakan satu hal yang ia pelajari hari ini.";
 
   return {
-    draft: `${progress} ${focus} ${support}`,
-    sources: approved.map((f) => {
-      const [, topic, k] = f.matchKey.split(":") as [string, string, SignalKind];
-      return `${KIND_LABEL[k]} di ${topicName(scope, topic)}, disetujui mentor`;
-    }),
+    draft: [progress, focus, support].join("\n"),
+    sources: [
+      ...new Set(
+        approved.map((f) => {
+          const [, topic, k] = f.matchKey.split(":") as [string, string, SignalKind];
+          return `${KIND_LABEL[k]} di ${topicName(scope, topic)}, disetujui mentor`;
+        }),
+      ),
+    ],
   };
 }

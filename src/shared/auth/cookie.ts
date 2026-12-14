@@ -24,6 +24,12 @@ const key = () =>
     "verify",
   ]);
 
+/** Keyed hash for ids that must not reveal what they name. */
+export async function opaqueId(value: string): Promise<string> {
+  const signature = await crypto.subtle.sign("HMAC", await key(), encoder.encode(`id:${value}`));
+  return toBase64Url(new Uint8Array(signature)).slice(0, 22);
+}
+
 export async function signSession(userId: string, role: Role, now = Date.now()): Promise<string> {
   const payload: CookiePayload = { userId, role, exp: Math.floor(now / 1000) + MAX_AGE_SEC };
   const body = toBase64Url(encoder.encode(JSON.stringify(payload)));

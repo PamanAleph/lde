@@ -36,7 +36,7 @@ import { getDb } from "@/shared/db/client";
 import * as t from "@/shared/db/schema";
 import { bannedTerms, FAMILY_MAX_CHARS, type Role } from "@/shared/domain";
 import type { ClientEvent } from "@/shared/events";
-import { deleteExpiredGuests, resetToSeed } from "@/shared/pipeline";
+import { deleteExpiredGuests, recompute, resetToSeed } from "@/shared/pipeline";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
@@ -208,6 +208,53 @@ describe("seeded app", () => {
   });
 });
 
+describe("mentor follow-up", () => {
+  it("drafts from the newest verdict only, once per suggestion, on three lines", async () => {
+    await as("mentor");
+    const card = (await getMentorQueue()).cards.find((c) => c.studentId === "stu_raka")!;
+    unwrap(await reviewSignal(card.id, "agree"));
+    unwrap(await reviewSignal(card.id, "done"));
+    let draft = (await getFamilyDraft("stu_raka"))!;
+    expect(draft.sources).toHaveLength(1);
+    expect(draft.draft.split("\n")).toHaveLength(3);
+    unwrap(await reviewSignal(card.id, "disagree"));
+    draft = (await getFamilyDraft("stu_raka"))!;
+    expect(draft.sources).toEqual([]);
+    for (let i = 0; i < 3; i++) unwrap(await undoReview(card.id));
+    for (const { studentId } of await getFamilyIndex()) {
+      const text = (await getFamilyDraft(studentId))!.draft;
+      expect(text.length).toBeLessThanOrEqual(FAMILY_MAX_CHARS);
+      expect(bannedTerms(text)).toEqual([]);
+    }
+  });
+
+  it("keeps an open perlu dicek card when later answers stop triggering it", async () => {
+    const db = await getDb();
+    const nadia = eq(t.signals.studentId, "stu_nadia");
+    const [version] = await db.select().from(t.ruleVersions);
+    const set = (farAboveChanceMargin: number) =>
+      db
+        .update(t.ruleVersions)
+        .set({ config: { ...version.config, d1: { ...version.config.d1, farAboveChanceMargin } } });
+    // Same rule version, but the detection can no longer fire.
+    await set(1);
+    await recompute(version.id);
+    expect((await db.select().from(t.signals).where(nadia)).map((s) => s.kind)).toContain("D1_VERIFY");
+    const flags = await db.select().from(t.flags).where(eq(t.flags.studentId, "stu_nadia"));
+    expect(flags.map((f) => f.kind)).toContain("D1_VERIFY");
+
+    await as("mentor");
+    const card = (await getMentorQueue()).cards.find((c) => c.kind === "D1_VERIFY")!;
+    unwrap(await reviewSignal(card.id, "agree"));
+    await recompute(version.id);
+    expect((await db.select().from(t.signals).where(nadia)).map((s) => s.kind)).not.toContain("D1_VERIFY");
+
+    await set(version.config.d1.farAboveChanceMargin);
+    await db.delete(t.signalFeedback).where(eq(t.signalFeedback.matchKey, "stu_nadia:t_neg:D1_VERIFY"));
+    await recompute(version.id);
+  });
+});
+
 describe("live session", () => {
   let guestId = "";
   let view: SessionView;
@@ -238,6 +285,8 @@ describe("live session", () => {
     expect((await getStudentHome()).isGuest).toBe(true);
     const data = await getMyData();
     expect(data.eventCounts.find((c) => c.type === "answer_submitted")!.count).toBe(10);
+    expect(data.labels[0].flagId).toMatch(/^[\w-]{22}$/); // no readable student, topic or code
+    expect((await respondToFlag(`flg_rv_1_${guestId}:t_frac:D4`, "x")).ok).toBe(false);
     unwrap(await respondToFlag(data.labels[0].flagId, "saya tidak menebak", "tidak_menebak"));
 
     await as("mentor");
@@ -248,6 +297,11 @@ describe("live session", () => {
     expect(card).toMatchObject({ studentId: guestId, kind: "D4", isGuest: true, live: true });
     expect(card.response.text).toBe("saya tidak menebak");
     expect(body.newIds).toContain(card.id);
+    // New evidence on an existing card makes it new again.
+    const db = await getDb();
+    await db.update(t.signals).set({ createdAt: "2020-01-01T00:00:00.000Z" }).where(eq(t.signals.id, card.id));
+    const again = await (await feed(new Request(`http://t/api/mentor/feed?since=${since}`))).json();
+    expect(again.newIds).toContain(card.id);
     // The guest is pinned on top and every persona still fits under the daily cap.
     const queue = await getMentorQueue();
     for (const studentId of Object.keys(PERSONA_KINDS)) {
@@ -274,9 +328,75 @@ describe("live session", () => {
     expect((await post(batch)).status).toBe(401);
   });
 
-  it("removes guests with everything about them", async () => {
-    await deleteExpiredGuests(0);
+  it("accepts nothing after the end, but still takes missing earlier events", async () => {
+    jar.clear();
+    unwrap(await startGuest());
+    const session = unwrap(await startSession("ex_frac_1"));
+    const all = await answerAll(session, "frac_add_across");
+    const end = all.at(-1)!;
+    const missing = all.slice(-4, -1); // the last question
+    const trailing = { ...missing[2], eventId: ulid(), seq: end.seq + 1 };
+    const first = [...all.filter((e) => !missing.includes(e)), trailing];
+    expect(await (await post(first)).json()).toEqual({ accepted: first.length - 1, duplicates: 1 });
+    expect(await (await post(missing)).json()).toEqual({ accepted: 3, duplicates: 0 });
+    const before = await getSessionResult(session.sessionId);
+    if (!before || before === "not_ended") throw new Error("not ended");
+    expect(before.answers.filter((a) => a.isCorrect !== null)).toHaveLength(10);
+
+    // Having seen the result, try to overwrite a wrong answer with a right one.
     const db = await getDb();
+    const options = await db.select().from(t.options);
+    const wrong = before.answers.find((a) => a.isCorrect === false)!;
+    const question = session.questions[wrong.position - 1];
+    const right = question.options.find((o) => options.find((x) => x.id === o.id)!.isCorrect)!;
+    const forged = [end.seq + 2, end.seq, 2].map((seq) => ({
+      ...missing[2],
+      eventId: ulid(),
+      seq,
+      payload: { questionId: question.questionId, optionId: right.id },
+    })) as ClientEvent[];
+    const bogus = { ...forged[0], eventId: ulid(), payload: { questionId: "x", optionId: "y" } } as ClientEvent;
+    const res = await post([...forged, bogus]);
+    expect([res.status, await res.json()]).toEqual([200, { accepted: 0, duplicates: 4 }]);
+    expect(await getSessionResult(session.sessionId)).toEqual(before);
+  });
+
+  it("takes version, order and position from the snapshot", async () => {
+    jar.clear();
+    unwrap(await startGuest());
+    const session = unwrap(await startSession("ex_frac_1"));
+    const [start, shown, selected] = await answerAll(session, null);
+    const lie = {
+      ...shown,
+      payload: { ...shown.payload, questionVersion: 9, optionOrder: ["a", "b"], position: 7 },
+    } as ClientEvent;
+    const index = (selected.payload as { displayIndex: number }).displayIndex;
+    const moved = { ...selected, payload: { ...selected.payload, displayIndex: 4 } } as ClientEvent;
+    expect((await post([start, lie, moved])).status).toBe(200);
+    const db = await getDb();
+    const rows = await db.select().from(t.events).where(eq(t.events.sessionId, session.sessionId));
+    expect(rows.find((r) => r.type === "question_shown")!.payload).toMatchObject({
+      questionVersion: 1,
+      optionOrder: session.questions[0].options.map((o) => o.id),
+      position: 1,
+    });
+    expect(rows.find((r) => r.type === "option_selected")!.payload.displayIndex).toBe(index);
+    const foreign = { ...selected, eventId: ulid(), seq: 9, payload: { ...selected.payload, optionId: "nope" } };
+    expect((await post([foreign as ClientEvent])).status).toBe(400);
+  });
+
+  it("removes guests with everything about them", async () => {
+    const db = await getDb();
+    const answered = async () =>
+      (await db.select().from(t.itemStats).where(eq(t.itemStats.questionId, "q_frac_1_1")))[0].n;
+    expect(await answered()).toBeGreaterThan(50);
+    const stale = jar.get("lde_session")!;
+    await deleteExpiredGuests(0);
+    expect(await answered()).toBe(50);
+    // A removed guest who switches role gets the demo student, not a dead id.
+    jar.set("lde_session", stale);
+    await as("student");
+    expect((await getSession())!.userId).toBe("stu_raka");
     expect((await db.select().from(t.users).where(eq(t.users.kind, "guest"))).length).toBe(0);
     for (const table of [t.sessions, t.events, t.signals, t.answerFeatures, t.studentResponses]) {
       expect(await db.select().from(table).where(eq(table.studentId, guestId))).toEqual([]);

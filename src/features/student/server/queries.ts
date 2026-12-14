@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { requireRole } from "@/shared/auth";
+import { opaqueId } from "@/shared/auth/cookie";
 import { getDb } from "@/shared/db/client";
 import * as t from "@/shared/db/schema";
 import { weekOf } from "@/shared/domain/dates";
@@ -106,7 +107,8 @@ export async function getSessionResult(sessionId: string): Promise<SessionResult
   const submitted = new Map(
     events
       .filter((e) => e.type === "answer_submitted")
-      .sort((a, b) => a.seq - b.seq)
+      // Newest first, so the first submit is the one the map keeps.
+      .sort((a, b) => b.seq - a.seq)
       .map((e) => [e.payload.questionId as string, e.payload.isCorrect as boolean]),
   );
   const all = await answersOf(db, user.id);
@@ -197,6 +199,8 @@ export async function getMyData(): Promise<MyData> {
     .select()
     .from(t.flags)
     .where(and(eq(t.flags.studentId, user.id), eq(t.flags.ruleVersionId, version.id)));
+  // The stored id spells out the detection code, which students never see.
+  const labelled = await Promise.all(flags.map(async (f) => ({ ...f, publicId: await opaqueId(f.id) })));
   const responses = (await db.select().from(t.studentResponses).where(eq(t.studentResponses.studentId, user.id))).sort(
     (a, b) => b.createdAt.localeCompare(a.createdAt),
   );
@@ -224,12 +228,12 @@ export async function getMyData(): Promise<MyData> {
       { who: "Manajemen", what: "Ringkasan kelas tanpa namamu." },
       { who: "Keluarga", what: "Hanya ringkasan mingguan yang sudah disetujui mentor." },
     ],
-    labels: flags
-      .sort((a, b) => a.id.localeCompare(b.id))
+    labels: labelled
+      .sort((a, b) => a.topicId.localeCompare(b.topicId) || a.publicId.localeCompare(b.publicId))
       .map((f) => {
         const response = responses.find((r) => r.matchKey === f.matchKey);
         return {
-          flagId: f.id,
+          flagId: f.publicId,
           topicName: topics.find((x) => x.id === f.topicId)!.name,
           text: f.kind === "D4" && f.evidence.label ? `${LABEL.D4}: ${f.evidence.label.toLowerCase()}` : LABEL[f.kind],
           basis: BASIS[f.kind],

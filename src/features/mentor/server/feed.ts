@@ -22,12 +22,13 @@ export async function getMentorFeed(since: string): Promise<FeedResponse> {
   );
   const responses = (await scope.db.select().from(t.studentResponses)).filter((r) => scope.members.has(r.studentId));
   const changed =
-    signals.some((s) => newer(s.updatedAt) || newer(s.createdAt)) ||
+    signals.some((s) => newer(s.updatedAt) || newer(s.createdAt) || newer(s.newestEvidenceAt)) ||
     feedback.some((f) => newer(f.createdAt) || newer(f.revokedAt)) ||
     responses.some((r) => newer(r.createdAt));
   if (!changed) return { now, changed, queue: null, newIds: [] };
 
   const queue = await getMentorQueue();
-  const fresh = new Set(signals.filter((s) => newer(s.createdAt)).map((s) => s.id));
+  // A card that gained evidence is as new to the mentor as a first-time one.
+  const fresh = new Set(signals.filter((s) => newer(s.createdAt) || newer(s.newestEvidenceAt)).map((s) => s.id));
   return { now, changed, queue, newIds: queue.cards.filter((c) => fresh.has(c.id)).map((c) => c.id) };
 }

@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/shared/auth";
+import { opaqueId } from "@/shared/auth/cookie";
 import { getDb } from "@/shared/db/client";
 import * as t from "@/shared/db/schema";
 import type { ActionResult } from "@/shared/domain";
@@ -77,10 +78,9 @@ export async function respondToFlag(
   if (!input.data.text && !input.data.reason) return fail("invalid", "Tulis tanggapan atau pilih alasan");
 
   const db = await getDb();
-  const [flag] = await db
-    .select()
-    .from(t.flags)
-    .where(and(eq(t.flags.id, input.data.flagId), eq(t.flags.studentId, user.userId)));
+  const own = await db.select().from(t.flags).where(eq(t.flags.studentId, user.userId));
+  const ids = await Promise.all(own.map((f) => opaqueId(f.id)));
+  const flag = own[ids.indexOf(input.data.flagId)];
   if (!flag) return notFound();
   const id = newId("rsp");
   await db.insert(t.studentResponses).values({

@@ -66,6 +66,11 @@ export function extractTrail(events: StoredEvent[]): AnswerRecord[] {
       states.set(qid, state);
     }
     if (!state) continue;
+    // The answer is frozen at its first submit. Looking back at it only takes another question off screen.
+    if (state.submitted) {
+      if (e.type === "question_shown" || e.type === "question_revisited") leave(e.monoMs);
+      continue;
+    }
     const atSec = Math.max(0, (e.monoMs - state.shownMono) / 1000);
 
     if (e.type === "question_shown" || e.type === "question_revisited") {

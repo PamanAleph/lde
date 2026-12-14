@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/arc/button/button";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
+import { LinkButton } from "@/shared/ui/LinkButton";
 
 export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
   return (
@@ -12,9 +13,9 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
         action={
           <div className="flex flex-wrap justify-center gap-2">
             <Button onClick={reset}>Coba lagi</Button>
-            <Button variant="secondary" onClick={() => window.location.assign("/demo")}>
+            <LinkButton variant="secondary" href="/demo">
               Pilih peran
-            </Button>
+            </LinkButton>
           </div>
         }
       />

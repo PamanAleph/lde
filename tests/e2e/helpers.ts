@@ -1,0 +1,26 @@
+import { expect, type Page } from "@playwright/test";
+
+export type SentEvent = { type: string; seq: number; sessionId: string };
+
+export async function signIn(page: Page, role: "Siswa" | "Mentor" | "Penyusun soal" | "Manajemen") {
+  await page.goto("/demo");
+  await page.getByRole("button", { name: `Masuk sebagai ${role}` }).click();
+  await expect(page).not.toHaveURL(/\/demo/);
+}
+
+/** Collects every event posted by the tracker. */
+export function recordEvents(page: Page) {
+  const events: SentEvent[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/events") && request.method() === "POST") {
+      events.push(...(request.postDataJSON() as { events: SentEvent[] }).events);
+    }
+  });
+  return events;
+}
+
+export async function answerCurrent(page: Page) {
+  await page.getByRole("radiogroup", { name: "Pilihan jawaban" }).getByRole("radio").first().click();
+  await page.getByRole("button", { name: "Kirim jawaban" }).click();
+  await expect(page.getByText("Jawaban terkirim.")).toBeVisible();
+}

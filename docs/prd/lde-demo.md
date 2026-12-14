@@ -67,7 +67,7 @@ General conditions: at least 5 answers in the topic. D1 and D3 use medium and ha
 | D1 | Menebak cepat | Candidate: faster than minimum reading time, or adjusted ratio < 0.3. Flag: at least 3 candidates in one session and at least 2 of 3 evidences below | "Kemungkinan menebak" with each evidence ticked or not |
 | D2 | Ragu-ragu | At least 30% of answers have 2 or more changes. Final-choice advantage (final-choice accuracy minus first-choice accuracy) > +0.10 productive, < -0.10 harmful, otherwise neutral | Only harmful becomes a signal |
 | D3 | Kelancaran | Weighted accuracy >= 0.80 and adjusted time ratio > 1.5 | "Paham tapi lambat" |
-| D4 | Miskonsepsi dominan | The same misconception tag chosen at least 3 times, or carried by at least half of the wrong answers in that topic | Name of the thinking error |
+| D4 | Miskonsepsi dominan | The same misconception tag chosen at least 3 times, or carried by at least half of the wrong answers in that topic with at least 2 such answers | Name of the thinking error |
 
 D1 evidences:
 1. Candidate accuracy <= chance (1 / number of options) + 0.15, and lower than the student's normal-answer accuracy.
@@ -140,7 +140,7 @@ Stored in `rule_versions.config`, never hard-coded.
   },
   "d2": { "shareMin": 0.3, "minChanges": 2, "productive": 0.1, "harmful": -0.1 },
   "d3": { "accMin": 0.8, "ratioMin": 1.5 },
-  "d4": { "minRepeats": 3, "shareOfWrong": 0.5 },
+  "d4": { "minRepeats": 3, "shareOfWrong": 0.5, "minShareCount": 2 },
   "d5": {
     "minAnswers": 30, "trapShare": 0.6, "confusingChangeShare": 0.3, "evenSpreadMax": 0.1,
     "evenMinWrong": 10, "discriminationMin": 0, "labelGap": 2, "timeFactor": 2

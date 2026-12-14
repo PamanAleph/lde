@@ -143,7 +143,7 @@ export type RuleConfig = {
  d1:{ratioMax:0.3; minCandidates:3; minEvidence:2; chanceMargin:0.15; positionShareMin:0.5; farAboveChanceMargin:0.15};
  d2:{shareMin:0.3; minChanges:2; productive:0.1; harmful:-0.1};
  d3:{accMin:0.8; ratioMin:1.5};
- d4:{minRepeats:3; shareOfWrong:0.5};
+ d4:{minRepeats:3; shareOfWrong:0.5; minShareCount:2};
  d5:{minAnswers:30; trapShare:0.6; confusingChangeShare:0.3; evenSpreadMax:0.1; evenMinWrong:10;
      discriminationMin:0; labelGap:2; timeFactor:2};
  spt:{wA:0.6; wK:0.15; wS:0.1; wP:0.1; wB:0.05}; fluency:{fullRatio:1; zeroRatio:2.5};
@@ -185,7 +185,7 @@ Definitions (beyond PRD):
 - D1_VERIFY: >= 1 hard correct candidate and candidate accuracy > chance+farAboveChanceMargin. Evidence = those answers.
 - D2: share with changes >= minChanges is >= shareMin; over those, advantage = final - first correct rate < harmful.
 - D3: weighted accuracy over medium+hard >= accMin and their median ratioAdj > ratioMin. A D3 flag or a `slow` segment gives one D3 card.
-- D4: top wrong tag in topic (ties by code) has count >= minRepeats, or share of wrong >= shareOfWrong.
+- D4: top wrong tag in topic (ties by code) has count >= minRepeats, or (share of wrong >= shareOfWrong and count >= minShareCount).
 - D1..D4 need >= minAnswersPerTopic answers in the topic. Flag subtopic = the one with most evidence answers.
 - SPT per subtopic and per topic. Recency `0.5^(n/6)`, n = student's later sessions containing that topic. Reliability 0.5 when the answer is a candidate and student's candidate accuracy <= chance+margin.
 - K: 1 at ratio <= 1, linear to 0 at 2.5. S: 1 - population sd of per-session accuracy, clamp 0..1. P: over attempts at a question in a later session than a wrong attempt at the same question, share correct; A if none. B: 1 - share of answers with help.

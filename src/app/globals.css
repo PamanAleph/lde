@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+:root {
+  --segment-mastered: #1D4E89;
+  --segment-slow: #9DBEE3;
+  --segment-growing: #F2D49B;
+  --segment-weak: #B5470F;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-text-secondary: var(--text-secondary);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-segment-mastered: var(--segment-mastered);
+  --color-segment-slow: var(--segment-slow);
+  --color-segment-growing: var(--segment-growing);
+  --color-segment-weak: var(--segment-weak);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+}

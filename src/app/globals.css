@@ -31,3 +31,36 @@ body {
   color: var(--foreground);
   font-family: var(--font-body);
 }
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  strong,
+  b,
+  th,
+  legend {
+    font-weight: 500;
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--accent-strong) 72%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+/* "Belum cukup data" cells: a pattern, not just a colour. */
+@utility hatched {
+  background: repeating-linear-gradient(135deg, var(--surface) 0 4px, var(--border-strong) 4px 6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0ms !important;
+  }
+}

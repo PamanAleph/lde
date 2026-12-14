@@ -274,11 +274,12 @@ async function processEnded(tx: Db, studentId: string, sessionIds: string[]) {
 /**
  * Once a session has ended its result (and the keys behind it) is visible, so nothing may be added
  * after the end. Skips, without an error, events at or past the end's seq and, when the end is
- * already stored, events reusing a stored seq. Missing lower-seq events still arrive late.
+ * already stored, events reusing a stored seq, plus any new choice or help for a question whose
+ * answer is stored (a seq below the original would otherwise win). Other missing events still arrive late.
  */
 async function withoutStale(tx: Db, sessionIds: string[], events: ClientEvent[]): Promise<ClientEvent[]> {
   const stored = await tx
-    .select({ sessionId: t.events.sessionId, seq: t.events.seq, type: t.events.type })
+    .select({ sessionId: t.events.sessionId, seq: t.events.seq, type: t.events.type, payload: t.events.payload })
     .from(t.events)
     .where(inArray(t.events.sessionId, sessionIds));
   const keep = new Set<ClientEvent>();
@@ -290,7 +291,12 @@ async function withoutStale(tx: Db, sessionIds: string[], events: ClientEvent[])
     const batchEnd = batch.find((e) => e.type === "session_end");
     const endSeq = closed ? Math.min(...storedEnds) : (batchEnd?.seq ?? Infinity);
     const taken = new Set(closed ? own.map((e) => e.seq) : []);
+    const answered = new Set(
+      closed ? own.filter((e) => e.type === "answer_submitted").map((e) => e.payload.questionId) : [],
+    );
     for (const e of batch) {
+      const rewrites = e.type === "option_selected" || e.type === "answer_submitted" || e.type === "help_opened";
+      if (rewrites && answered.has(e.payload.questionId)) continue;
       if (!closed && e === batchEnd) keep.add(e);
       else if (e.seq < endSeq && !taken.has(e.seq)) {
         keep.add(e);

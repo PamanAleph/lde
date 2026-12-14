@@ -361,6 +361,31 @@ describe("live session", () => {
     expect(await getSessionResult(session.sessionId)).toEqual(before);
   });
 
+  it("cannot rewrite an answer through seq numbers left free below the end", async () => {
+    jar.clear();
+    unwrap(await startGuest());
+    const session = unwrap(await startSession("ex_frac_1"));
+    const all = await answerAll(session, "frac_add_across");
+    // The crafted client numbers from 100, leaving everything below free.
+    const high = all.map((e) => ({ ...e, seq: e.seq + 99 }));
+    expect((await post(high)).status).toBe(200);
+    const before = await getSessionResult(session.sessionId);
+    if (!before || before === "not_ended") throw new Error("not ended");
+    const wrong = before.answers.find((a) => a.isCorrect === false)!;
+    const question = session.questions[wrong.position - 1];
+    const db = await getDb();
+    const options = await db.select().from(t.options);
+    const right = question.options.find((o) => options.find((x) => x.id === o.id)!.isCorrect)!;
+    const mine = high.filter((e) => "questionId" in e.payload && e.payload.questionId === question.questionId);
+    const forged = [
+      { ...mine[1], payload: { ...mine[1].payload, optionId: right.id } },
+      { ...mine[2], payload: { ...mine[2].payload, optionId: right.id } },
+      { ...mine[0], type: "help_opened", payload: { questionId: question.questionId, helpType: "petunjuk" } },
+    ].map((e, i) => ({ ...e, eventId: ulid(), seq: 80 + i })) as ClientEvent[];
+    expect(await (await post(forged)).json()).toEqual({ accepted: 0, duplicates: 3 });
+    expect(await getSessionResult(session.sessionId)).toEqual(before);
+  });
+
   it("takes version, order and position from the snapshot", async () => {
     jar.clear();
     unwrap(await startGuest());

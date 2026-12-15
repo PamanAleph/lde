@@ -51,7 +51,7 @@ test("student session emits all ten event types and ends with feedback", async (
 });
 
 for (const beacon of ["delivered", "failed"]) {
-  test(`reload closes the session, keeps its answers and does not resume it (beacon ${beacon})`, async ({ page }) => {
+  test(`reload continues the session and keeps answers from both sides (beacon ${beacon})`, async ({ page }) => {
     if (beacon === "failed") await page.addInitScript(() => void (navigator.sendBeacon = () => false));
     await signIn(page, "Siswa");
     await page.getByRole("button", { name: /^(Ulangi|Mulai) / }).first().click();
@@ -59,9 +59,18 @@ for (const beacon of ["delivered", "failed"]) {
     const id = page.url().split("/").pop();
     await answerCurrent(page);
     await page.reload();
+    await expect(page).toHaveURL(new RegExp(`/student/session/${id}`));
+    await expect(page.getByText("Soal 2 dari")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Kirim jawaban" })).toBeDisabled();
+    await expect(page.getByTestId("event-log")).toContainText("focus_regained");
+    await page.getByRole("button", { name: "Lewati" }).click();
+    await expect(page.getByText("Soal 3 dari")).toBeVisible();
+    await answerCurrent(page);
+    await page.getByRole("button", { name: "Selesai", exact: true }).click();
+    await confirm(page, "Akhiri");
     await expect(page).toHaveURL(new RegExp(`/student/sessions/${id}`));
     await expect(page.getByTestId("feedback")).toBeVisible();
-    await expect(page.getByRole("img", { name: /^(benar|salah)$/ })).toHaveCount(1);
+    await expect(page.getByRole("img", { name: /^(benar|salah)$/ })).toHaveCount(2);
   });
 }
 

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadEndMarker, loadEvents, removeEvents } from "@/features/student/tracker/storage";
+import { loadEvents, loadLastWall, removeEvents } from "@/features/student/tracker/storage";
+import { landing, planResume } from "@/features/student/tracker/resume";
 import { EventTracker } from "@/features/student/tracker/tracker";
 import type { ClientEvent } from "@/shared/events";
 
 vi.mock("@/features/student/tracker/storage", () => ({
   loadEvents: vi.fn(),
-  loadEndMarker: vi.fn(),
-  saveEndMarker: vi.fn(),
+  loadLastWall: vi.fn(),
+  saveLastWall: vi.fn(),
   saveEvent: vi.fn(),
   removeEvents: vi.fn(),
 }));
@@ -34,7 +35,7 @@ function server(status: (sessionId: string) => number) {
 }
 
 async function tracker() {
-  const t = new EventTracker({ sessionId: "new", studentId: "student", nextSeq: 1 });
+  const t = new EventTracker({ sessionId: "new", studentId: "student", lastSeq: 0, lastMonoMs: 0 });
   await t.init();
   t.emit("focus_lost", {} as never);
   return t;
@@ -44,27 +45,103 @@ beforeEach(() => {
   sent.length = 0;
   vi.mocked(loadEvents).mockResolvedValue([stale]);
   vi.mocked(removeEvents).mockReset();
-  vi.mocked(loadEndMarker).mockReturnValue(null);
+  vi.mocked(loadLastWall).mockReturnValue(null);
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("tracker after the session was closed", () => {
-  const end = { ...stale, eventId: "end-1", sessionId: "new", type: "session_end" } as unknown as ClientEvent;
-  const make = () => new EventTracker({ sessionId: "new", studentId: "student", nextSeq: 1 });
+const own = (seq: number, monoMs: number, clientTs: string) =>
+  ({ ...stale, eventId: "own-" + seq, sessionId: "new", seq, monoMs, clientTs }) as unknown as ClientEvent;
 
-  it("does not resume when session_end is still buffered", async () => {
-    vi.mocked(loadEvents).mockResolvedValue([end]);
-    expect(await make().init()).toBe("ended");
+describe("planResume", () => {
+  const base = { lastSeq: 0, lastMonoMs: 0, stored: [], lastWallMs: null, nowMs: 100_000 };
+
+  it("starts a session nobody has written to", () => {
+    expect(planResume(base)).toMatchObject({ fresh: true, nextSeq: 1, baseMono: 0, gapMs: 0 });
   });
 
-  it("resends a session_end that only the marker kept", async () => {
+  it("continues after the server's last seq and mono", () => {
+    expect(planResume({ ...base, lastSeq: 12, lastMonoMs: 40_000, lastWallMs: 70_000 })).toMatchObject({
+      fresh: false,
+      nextSeq: 13,
+      baseMono: 40_000,
+      gapMs: 30_000,
+    });
+  });
+
+  it("goes past unsent events the server has not seen", () => {
+    const stored = [own(15, 52_000, new Date(90_000).toISOString()), own(14, 51_000, new Date(80_000).toISOString())];
+    expect(planResume({ ...base, lastSeq: 12, lastMonoMs: 40_000, stored, lastWallMs: 85_000 })).toMatchObject({
+      fresh: false,
+      nextSeq: 16,
+      baseMono: 52_000,
+      gapMs: 10_000,
+    });
+  });
+
+  it("keeps answers and the shown question that only IndexedDB has", () => {
+    const ev = (seq: number, type: string, questionId: string) =>
+      ({ seq, monoMs: seq, clientTs: new Date(90_000).toISOString(), type, payload: { questionId } }) as never;
+    const stored = [ev(9, "answer_submitted", "q1"), ev(10, "question_shown", "q2"), ev(8, "question_shown", "q1")];
+    expect(planResume({ ...base, lastSeq: 7, stored })).toMatchObject({ answeredIds: ["q1"], lastShownId: "q2" });
+  });
+
+  it("uses no gap when nobody knows when the last event happened", () => {
+    expect(planResume({ ...base, lastSeq: 3, lastMonoMs: 9000 }).gapMs).toBe(0);
+  });
+
+  it("never reports a negative gap", () => {
+    expect(planResume({ ...base, lastSeq: 3, lastWallMs: 200_000 }).gapMs).toBe(0);
+  });
+});
+
+describe("landing", () => {
+  const running = { ended: false, sessionId: "s", questions: [], answeredIds: [], currentIndex: 0, lastSeq: 0, lastMonoMs: 0, secondsLeft: 60, serverNow: "" };
+
+  it("sends an ended or timed out session to its feedback", () => {
+    expect(landing("s1", { ok: true, data: { ended: true, reason: "waktu_habis" } })).toEqual({
+      kind: "ended",
+      to: "/student/sessions/s1",
+    });
+  });
+
+  it("runs an open session and reports a refusal", () => {
+    expect(landing("s", { ok: true, data: running as never }).kind).toBe("run");
+    expect(landing("s", { ok: false, error: { message: "Data tidak ditemukan" } })).toEqual({
+      kind: "error",
+      message: "Data tidak ditemukan",
+    });
+  });
+});
+
+describe("tracker after a reload", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("continues seq and a clock that contains the time away, then reports it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T00:01:00.000Z"));
+    vi.mocked(loadEvents).mockResolvedValue([own(7, 21_000, "2026-01-01T00:00:50.000Z")]);
+    const t = new EventTracker({ sessionId: "new", studentId: "student", lastSeq: 5, lastMonoMs: 20_000 });
+    const plan = await t.init();
+    expect(plan).toMatchObject({ fresh: false, nextSeq: 8, baseMono: 21_000, gapMs: 10_000 });
+
+    t.emit("focus_lost", {} as never);
+    t.emit("focus_regained", { awayMs: plan.gapMs } as never);
+    const [lost, regained] = t.getState().log.filter((e) => e.seq >= 8).reverse();
+    expect([lost!.seq, regained!.seq]).toEqual([8, 9]);
+    // 21 s of session clock plus the 10 s gap, plus the few ms this test needs.
+    expect(lost!.monoMs).toBeGreaterThanOrEqual(31_000);
+    expect(lost!.monoMs).toBeLessThan(31_500);
+    expect(regained!.monoMs).toBeGreaterThanOrEqual(lost!.monoMs);
+  });
+
+  it("flushes the resumed session's unsent events before leftovers", async () => {
     server(() => 200);
-    vi.mocked(loadEvents).mockResolvedValue([]);
-    vi.mocked(loadEndMarker).mockReturnValue(end);
-    const t = make();
-    expect(await t.init()).toBe("ended");
-    expect(await t.flushAll()).toBe(true);
-    expect(sent).toEqual([["new"]]);
+    vi.mocked(loadEvents).mockResolvedValue([stale, own(7, 21_000, "2026-01-01T00:00:50.000Z")]);
+    const t = new EventTracker({ sessionId: "new", studentId: "student", lastSeq: 5, lastMonoMs: 20_000 });
+    await t.init();
+    await t.flush();
+    await t.flush();
+    expect(sent).toEqual([["new"], ["old"]]);
   });
 });
 

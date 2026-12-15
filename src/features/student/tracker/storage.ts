@@ -29,19 +29,20 @@ async function run(mode: IDBTransactionMode, work: (store: IDBObjectStore) => vo
   });
 }
 
-// IndexedDB writes may not commit while the page is closing and a beacon gives no receipt, so session_end is
-// also written synchronously here: a reload must not resume a session that was already closed.
-const END_KEY = "lde-ended:";
+// When this browser last emitted for a session. Written synchronously so it survives a closing page, and
+// kept per browser (not per tab) so a reload in a new tab still knows how long the student was away.
+const WALL_KEY = "lde-last-event:";
 
-export function saveEndMarker(event: ClientEvent) {
+export function saveLastWall(sessionId: string, ms: number) {
   try {
-    sessionStorage.setItem(END_KEY + event.sessionId, JSON.stringify(event));
+    localStorage.setItem(WALL_KEY + sessionId, String(ms));
   } catch {}
 }
 
-export function loadEndMarker(sessionId: string): ClientEvent | null {
+export function loadLastWall(sessionId: string): number | null {
   try {
-    return JSON.parse(sessionStorage.getItem(END_KEY + sessionId) ?? "null") as ClientEvent | null;
+    const raw = localStorage.getItem(WALL_KEY + sessionId);
+    return raw === null ? null : Number(raw);
   } catch {
     return null;
   }

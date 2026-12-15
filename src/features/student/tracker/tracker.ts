@@ -1,6 +1,7 @@
 import { ulid } from "ulid";
 import { MAX_BATCH, type ClientEvent, type EventType } from "@/shared/events";
-import { loadEndMarker, loadEvents, removeEvents, saveEndMarker, saveEvent } from "./storage";
+import { planResume, type ResumePlan } from "./resume";
+import { loadEvents, loadLastWall, removeEvents, saveEvent, saveLastWall } from "./storage";
 
 export const APP_VERSION = "0.1.0";
 export const FLUSH_MS = 5000;
@@ -11,9 +12,6 @@ const ENDPOINT = "/api/events";
 export type PayloadOf<T extends EventType> = Extract<ClientEvent, { type: T }>["payload"];
 export type TrackerState = { log: ClientEvent[]; queued: number; error: string | null };
 
-/** "ended": this session already emitted session_end, so it must not be resumed. */
-export type SessionStatus = "fresh" | "resume" | "ended";
-
 export const emptyState: TrackerState = { log: [], queued: 0, error: null };
 
 export class EventTracker {
@@ -23,12 +21,15 @@ export class EventTracker {
   private inFlight: Promise<boolean> | null = null;
   private rejected = 0;
   private error: string | null = null;
-  private ready: Promise<SessionStatus> | null = null;
+  private ready: Promise<ResumePlan> | null = null;
+  private monoOffset = 0;
   private listeners = new Set<() => void>();
   private state: TrackerState = emptyState;
 
-  constructor(private readonly session: { sessionId: string; studentId: string; nextSeq: number }) {
-    this.seq = session.nextSeq;
+  constructor(
+    private readonly session: { sessionId: string; studentId: string; lastSeq: number; lastMonoMs: number },
+  ) {
+    this.seq = session.lastSeq + 1;
   }
 
   subscribe = (listener: () => void) => {
@@ -43,11 +44,13 @@ export class EventTracker {
     this.listeners.forEach((l) => l());
   }
 
-  /** Restores unsent events from IndexedDB, plus a session_end that may not have reached it. */
+  /**
+   * Restores unsent events from IndexedDB and works out where this session continues: seq after the highest
+   * known one, and a clock that runs on through the time the page was away (the engine subtracts the
+   * awayMs of focus_regained from it, so the gap has to be inside the clock exactly once).
+   */
   init() {
     this.ready ??= loadEvents().then((stored) => {
-      const marker = loadEndMarker(this.session.sessionId);
-      if (marker && !stored.some((e) => e.eventId === marker.eventId)) stored = [...stored, marker];
       // Events of another student would be refused by the server, so they stay untouched.
       const mine = stored.filter((e) => e.studentId === this.session.studentId);
       const known = new Set(this.queue.map((e) => e.eventId));
@@ -55,11 +58,18 @@ export class EventTracker {
         (a, b) => a.clientTs.localeCompare(b.clientTs) || a.seq - b.seq,
       );
       const current = mine.filter((e) => e.sessionId === this.session.sessionId);
-      this.seq = Math.max(this.seq, ...current.map((e) => e.seq + 1));
+      const plan = planResume({
+        lastSeq: this.session.lastSeq,
+        lastMonoMs: this.session.lastMonoMs,
+        stored: current,
+        lastWallMs: loadLastWall(this.session.sessionId),
+        nowMs: Date.now(),
+      });
+      this.seq = Math.max(this.seq, plan.nextSeq);
+      if (!plan.fresh) this.monoOffset = plan.baseMono + plan.gapMs - performance.now();
       this.log = current.sort((a, b) => b.seq - a.seq);
       this.publish();
-      if (current.some((e) => e.type === "session_end")) return "ended";
-      return this.seq === 1 ? "fresh" : "resume";
+      return plan;
     });
     return this.ready;
   }
@@ -71,14 +81,14 @@ export class EventTracker {
       sessionId: this.session.sessionId,
       seq: this.seq++,
       clientTs: new Date().toISOString(),
-      monoMs: performance.now(),
+      monoMs: performance.now() + this.monoOffset,
       appVersion: APP_VERSION,
       type,
       payload,
     } as ClientEvent;
     this.queue.push(event);
     this.log = [event, ...this.log].slice(0, LOG_LIMIT);
-    if (event.type === "session_end") saveEndMarker(event);
+    saveLastWall(this.session.sessionId, Date.now());
     void saveEvent(event);
     this.publish();
     if (this.queue.length >= FLUSH_COUNT) void this.flush();
@@ -159,6 +169,7 @@ export class EventTracker {
 
   /** For page close. The server ignores duplicates of anything already in flight. */
   beacon() {
+    saveLastWall(this.session.sessionId, Date.now());
     let rest = this.queue;
     while (rest.length > 0) {
       const batch = this.nextBatch(rest);

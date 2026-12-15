@@ -1,18 +1,79 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/arc/alert/alert";
 import { Button } from "@/components/arc/button/button";
 import { ConfirmMorph } from "@/components/arc/confirm-morph/confirm-morph";
 import { RadioCards } from "@/components/arc/radio-cards/radio-cards";
+import { LinkButton } from "@/shared/ui/LinkButton";
 import { fmtClock } from "@/shared/ui/format";
+import { getSessionResume } from "../actions";
+import { landing, type Resumed } from "../tracker/resume";
 import { useSession } from "../tracker/useSession";
 import type { SessionView } from "../types";
 import { EventLogDrawer, EventLogPanel } from "./EventLog";
 
+/**
+ * Always asks the server where the session stands, on first load, reload and back/forward restore, so a
+ * reload continues the session and an ended or timed out one goes to its feedback.
+ */
 export function SessionScreen({ view }: { view: SessionView }) {
-  const s = useSession(view);
-  const total = view.questions.length;
+  const router = useRouter();
+  const [epoch, setEpoch] = useState(0);
+  const [resume, setResume] = useState<Resumed | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    void getSessionResume(view.sessionId).then((result) => {
+      if (!current) return;
+      const next = landing(view.sessionId, result);
+      if (next.kind === "ended") router.replace(next.to);
+      else if (next.kind === "run") setResume(next.resume);
+      else setError(next.message);
+    });
+    return () => {
+      current = false;
+    };
+  }, [view.sessionId, epoch, router]);
+
+  useEffect(() => {
+    // Restored from the back/forward cache: the page is stale, so ask again and start a new tracker.
+    const restored = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setResume(null);
+      setEpoch((n) => n + 1);
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
+
+  if (error) {
+    return (
+      <main className="mx-auto max-w-[720px] px-4 py-16">
+        <Alert tone="danger" title="Sesi tidak bisa dibuka">
+          {error}
+        </Alert>
+        <LinkButton className="mt-4" href="/student">
+          Kembali ke beranda
+        </LinkButton>
+      </main>
+    );
+  }
+  if (!resume) {
+    return (
+      <main className="mx-auto max-w-[720px] px-4 py-16" role="status">
+        <p className="text-text-secondary">Membuka sesi</p>
+      </main>
+    );
+  }
+  return <SessionRunner key={epoch} view={view} resume={resume} />;
+}
+
+function SessionRunner({ view, resume }: { view: SessionView; resume: Resumed }) {
+  const s = useSession(view, resume);
+  const total = s.questions.length;
   const unanswered = total - s.answered.length;
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -37,7 +98,7 @@ export function SessionScreen({ view }: { view: SessionView }) {
             </div>
           </div>
           <nav aria-label={`Kemajuan: soal ${s.index + 1} dari ${total}`} className="flex flex-wrap">
-            {view.questions.map((q, i) => {
+            {s.questions.map((q, i) => {
               const done = s.answered.includes(q.questionId);
               const bar = i === s.index ? "h-2.5 bg-accent" : done ? "h-1.5 bg-foreground" : "h-1.5 bg-[var(--border-strong)]";
               return (
@@ -134,6 +195,14 @@ export function SessionScreen({ view }: { view: SessionView }) {
                 ) : (
                   <p className="text-[13px] text-text-secondary">Semua soal sudah terkirim. Tekan Selesai.</p>
                 )}
+              </div>
+            ) : null}
+
+            {s.elsewhere ? (
+              <div className="mt-5">
+                <Alert tone="info" title="Sesi dibuka di tab lain">
+                  Lanjutkan di tab itu. Muat ulang halaman ini kalau ingin mengerjakan di sini.
+                </Alert>
               </div>
             ) : null}
 

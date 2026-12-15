@@ -4,41 +4,51 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EndReason } from "@/shared/domain";
 import type { SessionView } from "../types";
+import type { Resumed } from "./resume";
 import { emptyState, EventTracker, FLUSH_MS } from "./tracker";
 
-/** State and event emission for one practice session. All 10 event types are emitted here. */
-export function useSession(view: SessionView) {
+/** State and event emission for one practice session, continued from `resume`. All 10 event types are emitted here. */
+export function useSession(view: SessionView, resume: Resumed) {
   const router = useRouter();
+  const { questions } = resume;
   const [tracker] = useState(
-    () => new EventTracker({ sessionId: view.sessionId, studentId: view.studentId, nextSeq: view.nextSeq }),
+    () =>
+      new EventTracker({
+        sessionId: view.sessionId,
+        studentId: view.studentId,
+        lastSeq: resume.lastSeq,
+        lastMonoMs: resume.lastMonoMs,
+      }),
   );
   const log = useSyncExternalStore(tracker.subscribe, tracker.getState, () => emptyState);
 
-  const firstOpen = Math.max(0, view.questions.findIndex((q) => !view.answeredIds.includes(q.questionId)));
-  const [index, setIndex] = useState(firstOpen);
+  const [index, setIndex] = useState(resume.currentIndex);
   const [picks, setPicks] = useState<Record<string, string>>({});
-  const [answered, setAnswered] = useState<string[]>(view.answeredIds);
+  const [answered, setAnswered] = useState<string[]>(resume.answeredIds);
   const [hints, setHints] = useState<string[]>([]);
   const [started, setStarted] = useState(false);
   const [ending, setEnding] = useState<EndReason | null>(null);
   const [sendFailed, setSendFailed] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(resume.secondsLeft);
+  const [elsewhere, setElsewhere] = useState(false);
 
-  const indexRef = useRef(firstOpen);
+  const indexRef = useRef(resume.currentIndex);
+  // Server time left, counted down on the local monotonic clock so a changed system clock does not move it.
+  const endAtRef = useRef(0);
   const picksRef = useRef<Record<string, string>>({});
   const countsRef = useRef<Record<string, number>>({});
-  const seenRef = useRef(new Set<string>(view.answeredIds));
+  const seenRef = useRef(new Set<string>(resume.answeredIds));
   const awayRef = useRef<number | null>(null);
   const endedRef = useRef(false);
-  const closedRef = useRef(false);
   const startedRef = useRef(false);
-  const leaveTimer = useRef<number | undefined>(undefined);
+  const elsewhereRef = useRef(false);
+  const tabId = useRef("");
 
-  const question = view.questions[index]!;
+  const question = questions[index]!;
 
   const show = useCallback(
     (next: number) => {
-      const q = view.questions[next];
+      const q = questions[next];
       if (!q) return;
       if (seenRef.current.has(q.questionId)) tracker.emit("question_revisited", { questionId: q.questionId });
       seenRef.current.add(q.questionId);
@@ -51,7 +61,50 @@ export function useSession(view: SessionView) {
       indexRef.current = next;
       setIndex(next);
     },
-    [tracker, view.questions],
+    [tracker, questions],
+  );
+
+  // Restore the buffer first so seq and the clock continue correctly. A reload is not the end of the session:
+  // the time away is reported as focus_lost then focus_regained, and the clock already contains that time.
+  useEffect(() => {
+    void tracker.init().then((plan) => {
+      if (startedRef.current || endedRef.current) return;
+      startedRef.current = true;
+      // Unsent events are newer than the server's view: keep their answers and the question they were on.
+      const done = [...new Set([...resume.answeredIds, ...plan.answeredIds])];
+      plan.answeredIds.forEach((id) => seenRef.current.add(id));
+      let at = indexRef.current;
+      if (plan.lastShownId) {
+        const shown = questions.findIndex((x) => x.questionId === plan.lastShownId);
+        if (shown >= 0) at = shown;
+      }
+      if (done.includes(questions[at]!.questionId)) {
+        const open = questions.findIndex((x, i) => i > at && !done.includes(x.questionId));
+        if (open >= 0) at = open;
+      }
+      indexRef.current = at;
+      setAnswered(done);
+      const q = questions[at]!;
+      if (plan.fresh) {
+        tracker.emit("session_start", { examId: view.examId, mode: view.mode, timeLimitSec: view.timeLimitSec });
+      } else {
+        tracker.emit("focus_lost", { questionId: q.questionId });
+        tracker.emit("focus_regained", { questionId: q.questionId, awayMs: plan.gapMs });
+      }
+      show(indexRef.current);
+      setStarted(true);
+      void tracker.flush();
+    });
+  }, [tracker, view, questions, resume.answeredIds, show]);
+
+  const close = useCallback(
+    (reason: EndReason) => {
+      if (endedRef.current || !startedRef.current || elsewhereRef.current) return false;
+      endedRef.current = true;
+      tracker.emit("session_end", { reason });
+      return true;
+    },
+    [tracker],
   );
 
   const deliver = useCallback(
@@ -61,44 +114,9 @@ export function useSession(view: SessionView) {
         setSendFailed(true);
         return;
       }
-      const feedback = `/student/sessions/${view.sessionId}`;
-      if (closedRef.current) router.replace(feedback);
-      else router.push(reason === "ditinggalkan" ? "/student" : feedback);
+      router.push(reason === "ditinggalkan" ? "/student" : `/student/sessions/${view.sessionId}`);
     },
     [tracker, router, view.sessionId],
-  );
-
-  /** The session was closed by leaving the page: send what is left and show the result, never resume. */
-  const leave = useCallback(() => {
-    endedRef.current = true;
-    closedRef.current = true;
-    setEnding("ditinggalkan");
-    void deliver("ditinggalkan");
-  }, [deliver]);
-
-  // Restore the buffer first so seq continues correctly, then session_start and the first question.
-  useEffect(() => {
-    void tracker.init().then((status) => {
-      if (startedRef.current || endedRef.current) return;
-      if (status === "ended") return leave();
-      startedRef.current = true;
-      if (status === "fresh") {
-        tracker.emit("session_start", { examId: view.examId, mode: view.mode, timeLimitSec: view.timeLimitSec });
-      }
-      show(indexRef.current);
-      setStarted(true);
-      void tracker.flush();
-    });
-  }, [tracker, view, show, leave]);
-
-  const close = useCallback(
-    (reason: EndReason) => {
-      if (endedRef.current || !startedRef.current) return false;
-      endedRef.current = true;
-      tracker.emit("session_end", { reason });
-      return true;
-    },
-    [tracker],
   );
 
   const end = useCallback(
@@ -111,42 +129,38 @@ export function useSession(view: SessionView) {
   );
 
   useEffect(() => {
+    endAtRef.current = performance.now() + resume.secondsLeft * 1000;
+  }, [resume.secondsLeft]);
+
+  useEffect(() => {
     const flushTimer = window.setInterval(() => void tracker.flush(), FLUSH_MS);
-    const deadline = Date.parse(view.startedAt) + view.timeLimitSec * 1000;
     const clock = window.setInterval(() => {
-      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      const left = Math.max(0, Math.ceil((endAtRef.current - performance.now()) / 1000));
       setRemaining(left);
       if (left === 0) end("waktu_habis");
     }, 500);
 
     const lost = () => {
-      const q = view.questions[indexRef.current];
+      const q = questions[indexRef.current];
       if (awayRef.current !== null || endedRef.current || !startedRef.current || !q) return;
       awayRef.current = performance.now();
       tracker.emit("focus_lost", { questionId: q.questionId });
     };
     const regained = () => {
-      const q = view.questions[indexRef.current];
+      const q = questions[indexRef.current];
       if (awayRef.current === null || endedRef.current || !q) return;
       const awayMs = Math.max(0, performance.now() - awayRef.current);
       awayRef.current = null;
       tracker.emit("focus_regained", { questionId: q.questionId, awayMs });
     };
     const visibility = () => (document.visibilityState === "hidden" ? lost() : regained());
-    const hide = () => {
-      close("ditinggalkan");
-      tracker.beacon();
-    };
-    // Restored from the back/forward cache: pagehide already closed the session.
-    const restored = (e: PageTransitionEvent) => {
-      if (e.persisted && endedRef.current) leave();
-    };
+    // Closing or reloading only flushes. The session stays open and is resumed on the next load.
+    const hide = () => tracker.beacon();
 
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("blur", lost);
     window.addEventListener("focus", regained);
     window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", restored);
     return () => {
       window.clearInterval(flushTimer);
       window.clearInterval(clock);
@@ -154,21 +168,30 @@ export function useSession(view: SessionView) {
       window.removeEventListener("blur", lost);
       window.removeEventListener("focus", regained);
       window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", restored);
     };
-  }, [tracker, view, close, end, leave]);
+  }, [tracker, questions, end]);
 
-  // Client-side navigation away (no pagehide). Deferred so a Strict Mode remount can cancel it.
+  // One tab drives a session. A second tab claims it and this one stops, so two tabs never write the same seq.
   useEffect(() => {
-    window.clearTimeout(leaveTimer.current);
-    return () => {
-      leaveTimer.current = window.setTimeout(() => {
-        if (close("ditinggalkan")) void tracker.flushAll();
-      }, 0);
+    const key = `lde-owner:${view.sessionId}`;
+    tabId.current = crypto.randomUUID();
+    try {
+      localStorage.setItem(key, tabId.current);
+    } catch {}
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== key || !e.newValue || e.newValue === tabId.current) return;
+      elsewhereRef.current = true;
+      setElsewhere(true);
+      void tracker.flush();
     };
-  }, [close, tracker]);
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [tracker, view.sessionId]);
 
-  const locked = !started || ending !== null;
+  // Client-side navigation away (back button) leaves the session open, like a reload.
+  useEffect(() => () => void tracker.flushAll(), [tracker]);
+
+  const locked = !started || ending !== null || elsewhere;
   const submitted = answered.includes(question.questionId);
 
   function select(optionId: string) {
@@ -207,10 +230,10 @@ export function useSession(view: SessionView) {
 
   /** The next unanswered question after this one, wrapping around. */
   function nextOpen() {
-    const total = view.questions.length;
+    const total = questions.length;
     for (let step = 1; step < total; step++) {
       const i = (index + step) % total;
-      if (!answered.includes(view.questions[i]!.questionId)) return i;
+      if (!answered.includes(questions[i]!.questionId)) return i;
     }
     return null;
   }
@@ -224,6 +247,7 @@ export function useSession(view: SessionView) {
 
   return {
     log,
+    questions,
     question,
     index,
     answered,
@@ -231,6 +255,7 @@ export function useSession(view: SessionView) {
     submitted,
     hintOpen: hints.includes(question.questionId),
     locked,
+    elsewhere,
     ending,
     sendFailed,
     remaining,

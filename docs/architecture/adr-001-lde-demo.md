@@ -242,6 +242,16 @@ getMyData(): Promise<MyData>;
 // actions.ts
 startSession(examId:string): Promise<ActionResult<SessionView>>;
 respondToFlag(flagId:string, text:string, reason?:ResponseReason): Promise<ActionResult<{id:string}>>; // text <= 500
+// actions.ts (student, own sessions only; not_found for someone else's, forbidden for other roles)
+getSessionResume(sessionId:string): Promise<ActionResult<SessionResume>>;
+type SessionResume =
+  | { ended:false; sessionId:string; questions:SessionView['questions']; answeredIds:string[];
+      currentIndex:number;   // last question shown/revisited; the next unanswered one if that is answered
+      lastSeq:number; lastMonoMs:number;
+      secondsLeft:number;    // server deadline (startedAt + timeLimitSec) minus now, never paused
+      serverNow:string }
+  | { ended:true; reason:EndReason };
+// types: features/student/types.ts. action: features/student/actions.ts
 // types.ts
 type ResponseReason='tidak_menebak'|'salah_klik'|'label_tidak_tepat'|'lainnya';
 type TopicMap={topicId:string;name:string;subtopics:{id:string;name:string;segment:Segment}[]}[];
@@ -268,7 +278,7 @@ type MyData={pseudonym:string;eventCounts:{type:ClientEvent['type'];count:number
 ```
 No student DTO carries kinds, thresholds, SPT segment rules, or keys for unended sessions.
 
-Client duties (FE): `startSession` -> navigate `/student/session/{id}`; the tracker emits all events including `session_start` (seq from `nextSeq`, starting 1); buffers memory + IndexedDB; flush every 5 s or 20 events, batches <= 50, one in flight, delete only after 200; sendBeacon on `pagehide`. Exit button / `pagehide` => `session_end` `ditinggalkan`; timer 0 => `waktu_habis`; finish => `selesai`, await flush, go to `/student/sessions/{id}`. Ended session page redirects there.
+Client duties (FE): `startSession` -> navigate `/student/session/{id}`; the tracker emits all events including `session_start` (seq from `nextSeq`, starting 1); buffers memory + IndexedDB; flush every 5 s or 20 events, batches <= 50, one in flight, delete only after 200; sendBeacon on `pagehide`. Only the explicit exit button (`ditinggalkan`) and finishing end a session; `pagehide`, reload or closing the tab do **not** (they only flush events), so the student can continue; timer 0 => `waktu_habis`; finish => `selesai`, await flush, go to `/student/sessions/{id}`. Ended session page redirects there.
 
 ### mentor (`requireRole('mentor')`, cohort-scoped)
 ```ts
@@ -405,3 +415,6 @@ startGuest(): Promise<ActionResult<{examId:string}>>; // purges >24h guests, cre
 - Guest cleanup rebuilds `item_stats` for every rule version in the same transaction.
 - Feed `newIds` includes cards with evidence newer than `since`.
 - Added scripts: `scripts/migrate.ts` (`pnpm db:migrate`), `pnpm check`.
+- Sessions end only by the exit button or finishing. The deadline is server-side (`startedAt + timeLimitSec`). `closeStaleSessions()` (`shared/pipeline`) closes open sessions past the deadline (`waktu_habis`) or silent for 30 minutes (`ditinggalkan`) by inserting a `session_end` with seq after the highest stored seq and processing it normally; each session is row-locked and rechecked, so concurrent calls close it once. It runs from `startSession`, `getSessionResume`, `getStudentHome` and other student queries, `getMentorQueue` and the mentor feed. Index `sessions_ended_at` (migration 0001) keeps the check to one query. After a server close a late client `session_end` is ignored; late lower-seq events still count.
+- Resume contract for the client: continue `seq` from `lastSeq + 1`. Continue `monoMs` as a running clock through the gap: first monoMs after resume = `lastMonoMs` + wall-clock gap, then emit `focus_lost` and `focus_regained{awayMs = gap}` on the current question. The engine subtracts `awayMs` from the clock (floored at 0), so a gap not added to monoMs would be subtracted twice and read as 0 s.
+- Residuals: an idle session is only closed when some request calls `closeStaleSessions`; a student who never returns and no one visits stays open until then. A session left open for under 30 minutes keeps its mentor card absent until it ends.

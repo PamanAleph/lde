@@ -295,6 +295,8 @@ async function withoutStale(tx: Db, sessionIds: string[], events: ClientEvent[])
       closed ? own.filter((e) => e.type === "answer_submitted").map((e) => e.payload.questionId) : [],
     );
     for (const e of batch) {
+      // A session that is closed keeps the end it has, including one written by the server.
+      if (closed && e.type === "session_end") continue;
       const rewrites = e.type === "option_selected" || e.type === "answer_submitted" || e.type === "help_opened";
       if (rewrites && answered.has(e.payload.questionId)) continue;
       if (!closed && e === batchEnd) keep.add(e);
@@ -390,6 +392,82 @@ export async function ingestEvents(
     }
     return { accepted: inserted.length, duplicates: events.length - inserted.length };
   });
+}
+
+const IDLE_MS = 30 * 60_000;
+
+/**
+ * Closes open sessions nobody will finish: past their deadline (waktu_habis) or silent for 30
+ * minutes (ditinggalkan). The end is a server-written `session_end` after the highest stored seq,
+ * processed like any other. Safe to call from many requests: each session is locked and rechecked.
+ * Costs one query on the open sessions (indexed) when nothing is stale.
+ */
+export async function closeStaleSessions(now: Date = new Date()): Promise<number> {
+  const db = await getDb();
+  const open = await db
+    .select({ id: t.sessions.id, startedAt: t.sessions.startedAt, timeLimitSec: t.sessions.timeLimitSec })
+    .from(t.sessions)
+    .where(isNull(t.sessions.endedAt));
+  if (!open.length) return 0;
+
+  const deadline = (s: (typeof open)[number]) => Date.parse(s.startedAt) + s.timeLimitSec * 1000;
+  const live = open.filter((s) => deadline(s) > now.getTime());
+  const lastSeen = new Map<string, number>();
+  if (live.length) {
+    const rows = await db
+      .select({ id: t.events.sessionId, at: sql<string>`max(${t.events.serverTs})` })
+      .from(t.events)
+      .where(
+        inArray(
+          t.events.sessionId,
+          live.map((s) => s.id),
+        ),
+      )
+      .groupBy(t.events.sessionId);
+    for (const r of rows) lastSeen.set(r.id, new Date(r.at).getTime());
+  }
+  type Stale = { id: string; reason: "waktu_habis" | "ditinggalkan"; endedAt: number };
+  const stale = open
+    .flatMap((s): Stale[] => {
+      if (deadline(s) <= now.getTime()) return [{ id: s.id, reason: "waktu_habis", endedAt: deadline(s) }];
+      const seen = lastSeen.get(s.id) ?? Date.parse(s.startedAt);
+      return now.getTime() - seen >= IDLE_MS ? [{ id: s.id, reason: "ditinggalkan", endedAt: seen }] : [];
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  let closed = 0;
+  for (const s of stale) {
+    const did = await db.transaction(async (tx) => {
+      const [session] = await tx.select().from(t.sessions).where(eq(t.sessions.id, s.id)).for("update");
+      if (!session || session.endedAt) return false;
+      const own = await tx
+        .select({ seq: t.events.seq, mono: t.events.monoMs })
+        .from(t.events)
+        .where(eq(t.events.sessionId, s.id));
+      const at = now.toISOString();
+      await tx.insert(t.events).values({
+        eventId: ulid(),
+        sessionId: s.id,
+        studentId: session.studentId,
+        type: "session_end",
+        seq: Math.max(0, ...own.map((e) => e.seq)) + 1,
+        clientTs: at,
+        monoMs: Math.max(0, ...own.map((e) => e.mono)),
+        serverTs: at,
+        appVersion: "server",
+        payload: { reason: s.reason },
+      });
+      await tx
+        .update(t.sessions)
+        .set({ endedAt: new Date(s.endedAt).toISOString(), endReason: s.reason })
+        .where(eq(t.sessions.id, s.id));
+      await lockCohorts(tx);
+      await processEnded(tx, session.studentId, [s.id]);
+      return true;
+    });
+    if (did) closed++;
+  }
+  return closed;
 }
 
 const ALL_TABLES = [

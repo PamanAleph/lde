@@ -3,6 +3,7 @@ import { requireRole } from "@/shared/auth";
 import { getDb } from "@/shared/db/client";
 import * as t from "@/shared/db/schema";
 import type { FeedResponse } from "../types";
+import { closeStaleSessions } from "@/shared/pipeline";
 import { cohortSignals, scopeOf } from "./data";
 import { getMentorQueue } from "./queries";
 
@@ -11,6 +12,7 @@ const SLACK_MS = 2000;
 
 export async function getMentorFeed(since: string): Promise<FeedResponse> {
   const { userId } = await requireRole("mentor");
+  await closeStaleSessions();
   const now = new Date().toISOString();
   const scope = await scopeOf(await getDb(), userId);
   const from = Date.parse(since) - SLACK_MS;

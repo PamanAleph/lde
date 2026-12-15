@@ -3,16 +3,17 @@
 import { randomInt } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { getSession } from "@/shared/auth";
 import { opaqueId } from "@/shared/auth/cookie";
 import { getDb } from "@/shared/db/client";
 import * as t from "@/shared/db/schema";
 import type { ActionResult } from "@/shared/domain";
 import { forbidden, invalid, notFound, ok, fail } from "@/shared/domain/result";
-import { newId } from "@/shared/pipeline";
+import { closeStaleSessions, newId } from "@/shared/pipeline";
 import { respondToFlagSchema, startSessionSchema } from "./schema";
 import { sessionView } from "./server/data";
-import type { ResponseReason, SessionView } from "./types";
+import type { ResponseReason, SessionResume, SessionView } from "./types";
 
 function shuffle<T>(items: T[]): T[] {
   const out = [...items];
@@ -28,6 +29,7 @@ export async function startSession(examId: string): Promise<ActionResult<Session
   if (user?.role !== "student") return forbidden();
   const input = startSessionSchema.safeParse({ examId });
   if (!input.success) return invalid(input.error);
+  await closeStaleSessions();
 
   const db = await getDb();
   const [exam] = await db
@@ -94,4 +96,52 @@ export async function respondToFlag(
   });
   revalidatePath("/student/me/data");
   return ok({ id });
+}
+
+/**
+ * State to continue a session after a reload. Closes the session first when its deadline has
+ * passed or it went silent, then answers `{ ended: true }`. Own sessions only.
+ */
+export async function getSessionResume(sessionId: string): Promise<ActionResult<SessionResume>> {
+  const user = await getSession();
+  if (user?.role !== "student") return forbidden();
+  const input = z.string().min(1).safeParse(sessionId);
+  if (!input.success) return invalid(input.error);
+  await closeStaleSessions();
+
+  const db = await getDb();
+  const [session] = await db
+    .select()
+    .from(t.sessions)
+    .where(and(eq(t.sessions.id, input.data), eq(t.sessions.studentId, user.userId)));
+  if (!session) return notFound();
+  if (session.endedAt) return ok({ ended: true, reason: session.endReason ?? "ditinggalkan" });
+
+  const view = await sessionView(db, session);
+  const events = (
+    await db
+      .select({ type: t.events.type, seq: t.events.seq, mono: t.events.monoMs, payload: t.events.payload })
+      .from(t.events)
+      .where(eq(t.events.sessionId, session.id))
+  ).sort((a, b) => a.seq - b.seq);
+  const shown = events.filter((e) => e.type === "question_shown" || e.type === "question_revisited").at(-1);
+  const answered = new Set(view.answeredIds);
+  let index = shown ? view.questions.findIndex((q) => q.questionId === shown.payload.questionId) : -1;
+  if (index < 0 || answered.has(view.questions[index].questionId)) {
+    const next = view.questions.findIndex((q, i) => i > index && !answered.has(q.questionId));
+    index = next >= 0 ? next : Math.max(0, index);
+  }
+  const now = new Date();
+  const left = Date.parse(session.startedAt) + session.timeLimitSec * 1000 - now.getTime();
+  return ok({
+    ended: false,
+    sessionId: session.id,
+    questions: view.questions,
+    answeredIds: view.answeredIds,
+    currentIndex: index,
+    lastSeq: Math.max(0, ...events.map((e) => e.seq)),
+    lastMonoMs: Math.max(0, ...events.map((e) => e.mono)),
+    secondsLeft: Math.max(0, Math.ceil(left / 1000)),
+    serverNow: now.toISOString(),
+  });
 }

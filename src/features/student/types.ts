@@ -52,6 +52,23 @@ export type SessionView = {
   answeredIds: string[];
 };
 
+/** Where to pick a session up after a reload. No answer keys. */
+export type SessionResume =
+  | {
+      ended: false;
+      sessionId: string;
+      questions: SessionView["questions"];
+      answeredIds: string[];
+      /** Index in `questions`: the last question shown, or the next unanswered one when that is answered. */
+      currentIndex: number;
+      lastSeq: number;
+      lastMonoMs: number;
+      /** Server clock: deadline minus now, never paused. */
+      secondsLeft: number;
+      serverNow: string;
+    }
+  | { ended: true; reason: EndReason };
+
 export type SessionResult = {
   sessionId: string;
   title: string;

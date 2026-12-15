@@ -1,0 +1,1 @@
+CREATE INDEX "sessions_ended_at" ON "sessions" USING btree ("ended_at");

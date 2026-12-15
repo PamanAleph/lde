@@ -37,6 +37,29 @@ describe("time", () => {
     expect(a.activeSec).toBeCloseTo(30, 3);
   });
 
+  it("leaves a gap while the page was closed out of the answering time", () => {
+    // Reload at 6 s: monoMs keeps running through the 60 s gap, then focus_lost / focus_regained cover it.
+    const q = question("q");
+    const [shown] = sessionEvents("s", 1, [{ q, pick: true, sec: 70, away: 0 }]);
+    const base = (seq: number, mono: number, type: string, payload: object) =>
+      ({ ...shown, eventId: `r${seq}`, seq, monoMs: mono, type, payload }) as never;
+    const events = [
+      shown,
+      base(2, 6000, "focus_lost", { questionId: "q" }),
+      base(3, 66_000, "focus_regained", { questionId: "q", awayMs: 60_000 }),
+      base(4, 71_000, "answer_submitted", { questionId: "q", optionId: "q_ok", isCorrect: true }),
+    ];
+    const [a] = run([events], [q]).answers;
+    expect(a.activeSec).toBeCloseTo((71_000 - shown.monoMs - 60_000) / 1000, 3);
+    expect(a.disrupted).toBe(false);
+    // A gap longer than the clock covers never gives negative time.
+    events[2] = base(3, 7000, "focus_regained", { questionId: "q", awayMs: 600_000 });
+    expect(run([events], [q]).answers[0].activeSec).toBe(0);
+    // A question_shown repeated after the reload does not restart the clock.
+    const again = [events[0], events[1], base(5, 66_000, "question_shown", { questionId: "q", questionVersion: 1, optionOrder: (shown.payload as { optionOrder: string[] }).optionOrder, position: 1 }), base(3, 66_001, "focus_regained", { questionId: "q", awayMs: 60_000 }), events[3]];
+    expect(run([again], [q]).answers[0].activeSec).toBeCloseTo((71_000 - shown.monoMs - 60_000) / 1000, 3);
+  });
+
   it("keeps exactly 5x the median and cuts anything above, marked disrupted", () => {
     const [at] = runOne([{ q: question("q"), pick: true, sec: 200 }]).answers;
     expect([at.activeSec, at.disrupted]).toEqual([200, false]);

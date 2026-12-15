@@ -6,6 +6,7 @@ import * as t from "@/shared/db/schema";
 import type { SignalKind } from "@/shared/domain";
 import { weekOf, wibDay } from "@/shared/domain/dates";
 import { d2Stats, selectQueue } from "@/shared/engine";
+import { closeStaleSessions } from "@/shared/pipeline";
 import { FIXTURE_IDS } from "@/shared/seed";
 import { queueFilterSchema } from "../schema";
 import type {
@@ -22,6 +23,7 @@ import { buildDraft } from "./family";
 
 async function scope() {
   const { userId } = await requireRole("mentor");
+  await closeStaleSessions();
   return scopeOf(await getDb(), userId);
 }
 

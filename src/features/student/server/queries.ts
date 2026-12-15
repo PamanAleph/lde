@@ -7,12 +7,13 @@ import * as t from "@/shared/db/schema";
 import { weekOf } from "@/shared/domain/dates";
 import type { FlagKind } from "@/shared/domain";
 import type { EventType } from "@/shared/events";
-import { activeRuleVersion } from "@/shared/pipeline";
+import { activeRuleVersion, closeStaleSessions } from "@/shared/pipeline";
 import type { MyData, SessionResult, SessionView, StudentHome } from "../types";
 import { answersOf, sessionView, topError, topicMap } from "./data";
 
 async function context() {
   const { userId } = await requireRole("student");
+  await closeStaleSessions();
   const db = await getDb();
   const [user] = await db.select().from(t.users).where(eq(t.users.id, userId));
   return { db, user };

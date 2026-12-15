@@ -2,7 +2,7 @@
 import { NextRequest } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { ulid } from "ulid";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as cronRecompute } from "@/app/api/cron/recompute/route";
 import { POST as demoReset } from "@/app/api/demo/reset/route";
 import { POST as postEvents } from "@/app/api/events/route";
@@ -25,7 +25,7 @@ import {
   getSignalDetail,
   getStudentDetail,
 } from "@/features/mentor/server/queries";
-import { respondToFlag, startSession } from "@/features/student/actions";
+import { getSessionResume, respondToFlag, startSession } from "@/features/student/actions";
 import { getMyData, getSessionResult, getSessionView, getStudentHome } from "@/features/student/server/queries";
 import type { SessionView } from "@/features/student/types";
 import { proxy } from "@/proxy";
@@ -36,7 +36,7 @@ import { getDb } from "@/shared/db/client";
 import * as t from "@/shared/db/schema";
 import { bannedTerms, FAMILY_MAX_CHARS, type Role } from "@/shared/domain";
 import type { ClientEvent } from "@/shared/events";
-import { deleteExpiredGuests, recompute, resetToSeed } from "@/shared/pipeline";
+import { closeStaleSessions, deleteExpiredGuests, recompute, resetToSeed } from "@/shared/pipeline";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
@@ -426,6 +426,114 @@ describe("live session", () => {
     for (const table of [t.sessions, t.events, t.signals, t.answerFeatures, t.studentResponses]) {
       expect(await db.select().from(table).where(eq(table.studentId, guestId))).toEqual([]);
     }
+  });
+});
+
+describe("resume and lazy close", () => {
+  const db = () => getDb();
+  afterAll(() => deleteExpiredGuests(0));
+  const past = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+  async function guestSession() {
+    jar.clear();
+    unwrap(await startGuest());
+    return unwrap(await startSession("ex_frac_1"));
+  }
+  const endsOf = async (sessionId: string) =>
+    (await (await db()).select().from(t.events).where(eq(t.events.sessionId, sessionId))).filter(
+      (e) => e.type === "session_end",
+    );
+
+  it("resumes mid-session with the server clock and no keys", async () => {
+    const view = await guestSession();
+    const events = (await answerAll(view, null)).slice(0, 5); // start, q1 shown/selected/answered, q2 shown
+    await post(events);
+    const resume = unwrap(await getSessionResume(view.sessionId));
+    if (resume.ended) throw new Error("ended");
+    expect(resume).toMatchObject({ answeredIds: [view.questions[0].questionId], currentIndex: 1, lastSeq: 5 });
+    expect(resume.lastMonoMs).toBe(events.at(-1)!.monoMs);
+    expect(resume.secondsLeft).toBeGreaterThan(view.timeLimitSec - 30);
+    expect(Date.parse(resume.serverNow)).toBeGreaterThan(Date.now() - 5000);
+    expect(resume.questions).toEqual(view.questions);
+    expect(JSON.stringify(resume)).not.toMatch(/isCorrect|misconception/);
+    // Time keeps running while the page is gone.
+    await (await db()).update(t.sessions).set({ startedAt: past(10) }).where(eq(t.sessions.id, view.sessionId));
+    const later = unwrap(await getSessionResume(view.sessionId));
+    if (later.ended) throw new Error("ended");
+    expect(later.secondsLeft).toBeLessThanOrEqual(view.timeLimitSec - 600);
+  });
+
+  it("closes an expired session once as waktu_habis and processes it once", async () => {
+    const view = await guestSession();
+    await post((await answerAll(view, "frac_add_across")).slice(0, -1)); // all answers, no end
+    expect(await getSessionResult(view.sessionId)).toBe("not_ended");
+    await (await db())
+      .update(t.sessions)
+      .set({ startedAt: past(view.timeLimitSec / 60 + 5) })
+      .where(eq(t.sessions.id, view.sessionId));
+
+    expect(unwrap(await getSessionResume(view.sessionId))).toEqual({ ended: true, reason: "waktu_habis" });
+    const ends = await endsOf(view.sessionId);
+    expect(ends).toHaveLength(1);
+    expect(ends[0]).toMatchObject({ appVersion: "server", seq: 32 });
+    const features = async () =>
+      (await (await db()).select().from(t.answerFeatures).where(eq(t.answerFeatures.sessionId, view.sessionId))).length;
+    expect(await features()).toBe(10);
+    expect(await closeStaleSessions()).toBe(0);
+    expect(unwrap(await getSessionResume(view.sessionId))).toEqual({ ended: true, reason: "waktu_habis" });
+    expect(await endsOf(view.sessionId)).toHaveLength(1);
+    expect(await features()).toBe(10);
+    expect(typeof (await getSessionResult(view.sessionId))).toBe("object");
+    // A late client end does not add a second one.
+    await post([{ ...(await answerAll(view, null)).at(-1)!, eventId: ulid(), seq: 99 }]);
+    expect(await endsOf(view.sessionId)).toHaveLength(1);
+  });
+
+  it("closes a session silent for 30 minutes as ditinggalkan, but not before", async () => {
+    const view = await guestSession();
+    await post((await answerAll(view, null)).slice(0, 4));
+    const database = await db();
+    await database.update(t.sessions).set({ timeLimitSec: 7200 }).where(eq(t.sessions.id, view.sessionId));
+    await database.update(t.sessions).set({ startedAt: past(60) }).where(eq(t.sessions.id, view.sessionId));
+    const stamp = (minutes: number) =>
+      database.update(t.events).set({ serverTs: past(minutes) }).where(eq(t.events.sessionId, view.sessionId));
+    await stamp(29);
+    expect(unwrap(await getSessionResume(view.sessionId))).toMatchObject({ ended: false });
+    await stamp(31);
+    expect(unwrap(await getSessionResume(view.sessionId))).toEqual({ ended: true, reason: "ditinggalkan" });
+    expect(await endsOf(view.sessionId)).toHaveLength(1);
+    const [row] = await database.select().from(t.sessions).where(eq(t.sessions.id, view.sessionId));
+    expect(Date.parse(row.endedAt!)).toBeLessThan(Date.now() - 30 * 60_000);
+  });
+
+  it("refuses other students and roles, and reports an ended session", async () => {
+    const view = await guestSession();
+    await post(await answerAll(view, null));
+    expect(unwrap(await getSessionResume(view.sessionId))).toEqual({ ended: true, reason: "selesai" });
+    jar.clear();
+    unwrap(await startGuest());
+    expect(await getSessionResume(view.sessionId)).toMatchObject({ ok: false, error: { code: "not_found" } });
+    await as("mentor");
+    expect(await getSessionResume(view.sessionId)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    jar.clear();
+    expect(await getSessionResume(view.sessionId)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  });
+
+  it("shows a lazily closed session in the mentor feed", async () => {
+    const view = await guestSession();
+    await post((await answerAll(view, "frac_add_across")).slice(0, -1));
+    await (await db())
+      .update(t.sessions)
+      .set({ startedAt: past(view.timeLimitSec / 60 + 5) })
+      .where(eq(t.sessions.id, view.sessionId));
+    const since = new Date().toISOString();
+    await as("mentor");
+    const body = await (await feed(new Request(`http://t/api/mentor/feed?since=${since}`))).json();
+    expect(body.changed).toBe(true);
+    const card = body.queue.cards.find((c: { studentId: string }) => c.studentId === view.studentId);
+    expect(card).toMatchObject({ kind: "D4", live: true });
+    expect(body.newIds).toContain(card.id);
+    expect((await endsOf(view.sessionId))[0].payload).toEqual({ reason: "waktu_habis" });
   });
 });
 

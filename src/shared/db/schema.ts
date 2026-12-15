@@ -167,7 +167,8 @@ export const sessions = pgTable("sessions", {
   startedAt: ts("started_at").notNull(),
   endedAt: ts("ended_at"),
   endReason: text("end_reason").$type<EndReason>(),
-});
+},
+(t) => [index("sessions_ended_at").on(t.endedAt)]);
 
 export const events = pgTable(
   "events",

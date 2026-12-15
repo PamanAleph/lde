@@ -16,16 +16,19 @@ export default async function Page() {
   ] as const;
   return (
     <main className="mx-auto flex min-h-screen max-w-[430px] flex-col gap-5 px-5 pt-5 pb-16">
-      <Link href="/" className="font-medium">
+      <Link href="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-[10px] bg-accent">
+          <span className="size-2.5 rounded-full bg-[var(--lime)]" />
+        </span>
         LDE
       </Link>
       <div>
-        <h1 className="text-3xl">Kerjakan {info.questionCount} soal, lalu lihat apa yang dilihat mentor</h1>
+        <h1 className="text-4xl">Kerjakan {info.questionCount} soal, lalu lihat apa yang dilihat mentor</h1>
         <p className="mt-2 text-[13px] text-text-secondary">Kamu masuk sebagai tamu</p>
       </div>
       <Panel>
-        <p className="text-[13px] text-text-secondary">Paket ujian demo</p>
-        <p className="font-medium">{info.title}</p>
+        <p className="inline-block rounded-full bg-[var(--lime)] px-3 py-1 text-[12px] font-bold text-[#22210A]">Paket ujian demo</p>
+        <p className="mt-2 text-lg font-bold">{info.title}</p>
         <dl className="mt-3 grid grid-cols-3 gap-2">
           {facts.map(([value, unit]) => (
             <div key={unit} className="flex flex-col-reverse">

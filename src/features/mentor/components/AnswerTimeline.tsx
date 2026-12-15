@@ -22,7 +22,7 @@ export function AnswerTimeline({ answers }: { answers: AnswerTrail[] }) {
           dikirim, benar
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-3 rounded-[2px] bg-segment-weak" />
+          <span className="size-3 rounded-full bg-segment-weak" />
           dikirim, salah
         </li>
         <li className="flex items-center gap-1.5">
@@ -65,7 +65,7 @@ export function AnswerTimeline({ answers }: { answers: AnswerTrail[] }) {
                 <span className="sr-only">{summary}</span>
                 <div aria-hidden="true">
                   <div
-                    className="absolute top-[11px] left-0 h-1.5 rounded-[2px] bg-[var(--accent-subtle)]"
+                    className="absolute top-[11px] left-0 h-1.5 rounded-full bg-[var(--accent-subtle)]"
                     style={{ width: left(a.submittedAtSec) }}
                   />
                   {earlier.map((s, i) => (
@@ -78,14 +78,14 @@ export function AnswerTimeline({ answers }: { answers: AnswerTrail[] }) {
                   ))}
                   <span
                     title={`Dikirim ${fmtNum(a.submittedAtSec)} dtk`}
-                    className={`absolute top-[7px] -ml-[7px] size-3.5 ${a.isCorrect ? "rounded-full bg-success" : "rounded-[2px] bg-segment-weak"}`}
+                    className={`absolute top-[7px] -ml-[7px] size-3.5 ${a.isCorrect ? "rounded-full bg-success" : "rounded-full bg-segment-weak"}`}
                     style={{ left: left(a.submittedAtSec) }}
                   />
                   {a.helpAtSec.map((h, i) => (
                     <span
                       key={i}
                       title={`Petunjuk ${fmtNum(h)} dtk`}
-                      className="absolute -top-0.5 -ml-[7px] rounded-[3px] border border-[var(--border-strong)] bg-surface px-0.5 font-mono text-[10px]"
+                      className="absolute -top-0.5 -ml-[7px] rounded-md border border-[var(--border-strong)] bg-surface px-0.5 font-mono text-[10px]"
                       style={{ left: left(h) }}
                     >
                       P

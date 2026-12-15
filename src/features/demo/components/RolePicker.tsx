@@ -45,9 +45,12 @@ const ROLES: { role: Role; path: string; who: string; name: string; question: st
 export function RolePicker({ state, denied }: { state: DemoState; denied: boolean }) {
   return (
     <>
-      <header className="border-b border-border">
+      <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-8">
-          <Link href="/" className="font-medium">
+          <Link href="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-[10px] bg-accent">
+              <span className="size-2.5 rounded-full bg-[var(--lime)]" />
+            </span>
             LDE
           </Link>
           {state.demoMode ? <ResetDemo /> : null}
@@ -62,18 +65,18 @@ export function RolePicker({ state, denied }: { state: DemoState; denied: boolea
               </Alert>
             </div>
           ) : null}
-          <h1 className="text-3xl">Masuk sebagai siapa?</h1>
-          <p className="mt-1.5 text-text-secondary">Akun rekaan, tanpa kata sandi. Setiap peran hanya melihat yang memang haknya.</p>
+          <h1 className="text-4xl sm:text-5xl">Masuk sebagai siapa?</h1>
+          <p className="mt-3 text-lg text-text-secondary">Akun rekaan, tanpa kata sandi. Setiap peran hanya melihat yang memang haknya.</p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {ROLES.map((r) => (
               <form key={r.role} action={pickRole.bind(null, r.role, r.path)} className="flex">
                 <button
                   type="submit"
                   aria-label={`Masuk sebagai ${r.name}`}
-                  className="flex w-full cursor-pointer flex-col items-start gap-2 rounded-[var(--radius-surface)] border border-[var(--border-strong)] bg-surface p-5 text-left hover:bg-surface-muted"
+                  className="flex w-full cursor-pointer flex-col items-start gap-2 rounded-[var(--radius-surface)] border border-border bg-surface p-7 text-left transition-colors hover:border-accent hover:bg-surface-muted"
                 >
-                  <span className="text-[13px] text-text-secondary">{r.who}</span>
-                  <span className="text-[22px] font-medium">{r.name}</span>
+                  <span className="rounded-full bg-surface-muted px-3 py-1 text-[12px] font-bold text-accent-strong">{r.who}</span>
+                  <span className="text-2xl font-extrabold tracking-tight">{r.name}</span>
                   <span className="text-text-secondary">&quot;{r.question}&quot;</span>
                   <span className="mt-auto text-[13px] text-text-secondary">{r.sees}</span>
                 </button>

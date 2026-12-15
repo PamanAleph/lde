@@ -111,7 +111,7 @@ function SessionRunner({ view, resume }: { view: SessionView; resume: Resumed })
                   aria-label={`Soal ${i + 1}, ${done ? "terkirim" : "belum dijawab"}`}
                   className="flex h-8 w-8 cursor-pointer items-center justify-center"
                 >
-                  <span className={`w-7 rounded-[2px] ${bar}`} />
+                  <span className={`w-7 rounded-full ${bar}`} />
                 </button>
               );
             })}
@@ -148,10 +148,10 @@ function SessionRunner({ view, resume }: { view: SessionView; resume: Resumed })
       <div className="flex flex-1 items-stretch">
         <main className="flex min-w-0 flex-1 justify-center px-4 pt-10 pb-16 sm:px-8">
           <div className="w-full max-w-[720px]">
-            <h1 ref={heading} tabIndex={-1} className="text-3xl leading-snug">
+            <h1 ref={heading} tabIndex={-1} className="rounded-[2rem] border border-border bg-surface p-8 text-3xl leading-snug sm:text-4xl">
               {s.question.text}
             </h1>
-            <p className="mt-2 font-mono text-[13px] text-text-secondary">
+            <p className="mt-3 font-mono text-[13px] text-text-secondary">
               Soal {s.index + 1} dari {total}
             </p>
 

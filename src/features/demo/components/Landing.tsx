@@ -34,6 +34,13 @@ const HOW = [
   "Langkah berikutnya: uji coba dengan kelompok pembanding.",
 ];
 
+const CARD_TONES = [
+  "bg-surface-muted text-foreground",
+  "bg-[var(--lime)] text-[#22210A]",
+  "bg-surface border border-border text-foreground",
+  "bg-[var(--ink)] text-white",
+];
+
 /** Seconds on a 40 s axis. */
 const TRACKS = [
   { who: "Siswa A", question: "1 + 1", clicks: [{ at: 0.8, label: "A · 0,8 dtk" }] },
@@ -51,22 +58,34 @@ const TRACKS = [
 export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
   return (
     <>
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-3 px-4 py-4 sm:px-8">
-          <span className="font-medium">LDE</span>
-          <span className="text-[13px] text-text-secondary">Learning Diagnostics Engine · semua nama rekaan</span>
-        </div>
+      <header className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-8">
+        <Link href="/" className="flex items-center gap-2.5 text-[22px] font-extrabold tracking-tight">
+          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-2xl bg-accent">
+            <span className="size-3 rounded-full bg-[var(--lime)]" />
+          </span>
+          LDE
+        </Link>
+        <p className="text-[13px] text-text-secondary">Learning Diagnostics Engine · semua nama rekaan</p>
       </header>
 
       <main className="mx-auto max-w-[1200px] px-4 pb-24 sm:px-8">
-        <section className="flex flex-wrap items-center gap-10 py-16">
-          <div className="min-w-0 flex-[1_1_560px]">
-            <h1 className="text-4xl leading-tight sm:text-5xl">Dua centang hijau yang sama. Dua cerita yang sangat berbeda</h1>
-            <p className="mt-5 max-w-xl text-text-secondary">
+        <section className="flex flex-wrap items-center gap-12 py-12 sm:py-16">
+          <div className="min-w-0 flex-[1_1_520px]">
+            <p className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface py-2 pr-4 pl-2.5 text-sm font-semibold text-text-secondary">
+              <span aria-hidden="true" className="flex size-5 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--ink)]">
+                <Check size={12} strokeWidth={3.5} />
+              </span>
+              Diagnostik belajar untuk mentor dan siswa
+            </p>
+            <h1 className="mt-7 text-5xl leading-[1.02] sm:text-6xl lg:text-[68px]">
+              Dua centang hijau yang sama. Dua{" "}
+              <span className="rounded-2xl bg-[var(--lime)] px-3 [box-decoration-break:clone]">cerita berbeda</span>.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-text-secondary">
               Dari event perilaku saat latihan soal, sistem memberi mentor sinyal lengkap dengan bukti dan cara mengeceknya.
               Mentor tetap yang memutuskan.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-wrap gap-3">
               <LinkButton size="lg" href="/demo">
                 Mulai demo
               </LinkButton>
@@ -75,25 +94,28 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
               </LinkButton>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element -- inline data URL */}
-            <img src={qr} width={160} height={160} alt={`Kode QR menuju ${tryUrl}`} className="rounded-xl border border-border" />
-            <p className="max-w-40 text-[13px] text-text-secondary">
-              Pindai untuk mengerjakan 10 soal sendiri, lalu lihat sinyalmu di layar mentor.
-              <span className="mt-1 block font-mono break-all">{tryUrl}</span>
-            </p>
+          <div className="flex-[1_1_320px]">
+            <div className="flex items-center gap-5 rounded-[2.5rem] bg-accent p-7 text-accent-foreground">
+              {/* eslint-disable-next-line @next/next/no-img-element -- inline data URL */}
+              <img src={qr} width={150} height={150} alt={`Kode QR menuju ${tryUrl}`} className="rounded-2xl bg-white p-2" />
+              <p className="min-w-0 text-[13px] leading-relaxed text-white/85">
+                <span className="mb-1 block text-base font-bold text-white">Pindai dan coba</span>
+                Kerjakan 10 soal sendiri, lalu lihat sinyalmu di layar mentor.
+                <span className="mt-2 block font-mono text-xs break-all text-white/70">{tryUrl}</span>
+              </p>
+            </div>
           </div>
         </section>
 
-        <section className="rounded-[var(--radius-surface)] border border-border p-6">
-          <h2 className="text-[22px]">
+        <section className="rounded-[2.5rem] bg-surface-muted p-8 sm:p-10">
+          <h2 className="text-3xl">
             <span lang="en">Same green tick, two very different stories</span>
           </h2>
-          <p className="mt-1 text-[13px] text-text-secondary">Sumbu: detik sejak soal tampil. Titik: setiap klik opsi.</p>
+          <p className="mt-2 text-sm text-text-secondary">Sumbu: detik sejak soal tampil. Titik: setiap klik opsi.</p>
           {TRACKS.map((t) => (
-            <div key={t.who} className="mt-6 grid items-center gap-4 sm:grid-cols-[120px_1fr_90px]">
+            <div key={t.who} className="mt-5 grid items-center gap-4 rounded-3xl bg-surface p-5 sm:grid-cols-[120px_1fr_90px]">
               <div>
-                <p className="font-medium">{t.who}</p>
+                <p className="font-bold">{t.who}</p>
                 <p className="text-[13px] text-text-secondary">Soal: {t.question}</p>
               </div>
               <div
@@ -116,7 +138,7 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
                   </div>
                 ))}
               </div>
-              <p className="flex items-center gap-2 font-medium">
+              <p className="flex items-center gap-2 font-bold">
                 <span className="flex size-5 items-center justify-center rounded-full bg-success text-background">
                   <Check size={13} aria-hidden="true" />
                 </span>
@@ -124,7 +146,7 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
               </p>
             </div>
           ))}
-          <div className="mt-8 grid gap-6 border-t border-border pt-5 md:grid-cols-2">
+          <div className="mt-8 grid gap-6 pt-2 md:grid-cols-2">
             <p>
               Nilai mencatat keduanya sebagai <strong>benar</strong>. Jejaknya bilang lain: Siswa B ragu di antara dua opsi yang
               memancing kesalahan menjumlah pembilang dan penyebut terpisah.
@@ -136,66 +158,65 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
           </div>
         </section>
 
-        <section className="mt-24 flex flex-wrap gap-10">
-          <h2 className="flex-[1_1_300px] text-3xl">Empat hal yang perlu dibawa pulang</h2>
-          <ol className="min-w-0 flex-[2_1_480px]">
+        <section className="mt-24">
+          <h2 className="max-w-xl text-4xl sm:text-5xl">Empat hal yang perlu dibawa pulang</h2>
+          <ol className="mt-10 grid gap-5 md:grid-cols-2">
             {MESSAGES.map(([title, body], i) => (
-              <li key={title} className="grid grid-cols-[48px_1fr] border-t border-border py-4">
-                <span className="font-mono text-[13px] text-text-secondary">0{i + 1}</span>
+              <li key={title} className={`flex flex-col justify-between gap-10 rounded-[2rem] p-8 ${CARD_TONES[i]}`}>
+                <span className="font-mono text-[13px] opacity-70">0{i + 1}</span>
                 <div>
-                  <p className="font-medium">{title}</p>
-                  <p className="text-text-secondary">{body}</p>
+                  <p className="text-2xl font-extrabold tracking-tight">{title}</p>
+                  <p className="mt-2 max-w-sm leading-relaxed opacity-85">{body}</p>
                 </div>
               </li>
             ))}
           </ol>
         </section>
 
-        <section className="mt-24 flex flex-wrap gap-10">
-          <div className="min-w-0 flex-[1_1_360px]">
-            <h2 className="text-3xl">Semua yang dicatat, dalam satu daftar</h2>
-            <p className="mt-3 text-text-secondary">
+        <section className="mt-24 flex flex-wrap gap-10 rounded-[2.5rem] bg-[var(--ink)] p-8 text-white sm:p-12">
+          <div className="min-w-0 flex-[1_1_340px]">
+            <h2 className="text-4xl">Semua yang dicatat, dalam satu daftar</h2>
+            <p className="mt-3 leading-relaxed text-white/75">
               Sepuluh jenis event, tidak lebih. Siswa bisa membuka panel Event log kapan saja dan melihat persis apa yang dikirim.
             </p>
           </div>
-          <div className="min-w-0 flex-[1_1_420px] font-mono">
-            <ul className="grid grid-cols-2 gap-x-6 text-sm">
+          <div className="min-w-0 flex-[1_1_420px]">
+            <ul className="flex flex-wrap gap-2.5 font-mono text-[13px]">
               {EVENTS.map((e) => (
-                <li key={e} className="border-t border-border py-2">
+                <li key={e} className="rounded-full bg-white/10 px-3.5 py-2">
                   {e}
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[13px] text-text-secondary">tidak dicatat: posisi mouse · ketikan · kamera · mikrofon · layar</p>
+            <p className="mt-4 font-mono text-[13px] text-white/70">tidak dicatat: posisi mouse · ketikan · kamera · mikrofon · layar</p>
           </div>
         </section>
 
         <section className="mt-24">
-          <h2 className="text-3xl">Alur demo, sekitar 10 menit</h2>
-          <p className="mt-2 text-[13px] text-text-secondary">Data lahir di layar siswa, jadi cerita dimulai dari sana.</p>
-          <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <h2 className="text-4xl">Alur demo, sekitar 10 menit</h2>
+          <p className="mt-2 text-sm text-text-secondary">Data lahir di layar siswa, jadi cerita dimulai dari sana.</p>
+          <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {DEMO_STEPS.map((s, i) => (
-              <li key={s.label} className="border-t-2 border-foreground pt-3">
-                <p className="font-mono text-[13px] text-text-secondary">
-                  {s.time} · {i + 1}
-                </p>
-                <p className="mt-1 font-medium">{s.label}</p>
-                <p className="mt-1 text-[13px] text-text-secondary">{HOW[i]}</p>
+              <li key={s.label} className="rounded-3xl border border-border bg-surface p-6">
+                <span className="flex size-10 items-center justify-center rounded-full bg-accent font-extrabold text-accent-foreground">
+                  {i + 1}
+                </span>
+                <p className="mt-4 text-lg font-extrabold tracking-tight">{s.label}</p>
+                <p className="font-mono text-[13px] text-text-secondary">{s.time}</p>
+                <p className="mt-2 text-sm leading-relaxed text-text-secondary">{HOW[i]}</p>
               </li>
             ))}
           </ol>
         </section>
       </main>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-3 px-4 pt-5 pb-14 sm:px-8">
-          <p className="text-[13px] text-text-secondary">
-            PoC ini membuktikan alurnya berjalan. Belum membuktikan siswa belajar lebih banyak.
-          </p>
-          <Link className="text-[13px] text-accent underline" href="/demo">
-            Pilih peran
-          </Link>
-        </div>
+      <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-3 px-4 pt-5 pb-14 sm:px-8">
+        <p className="text-[13px] text-text-secondary">
+          PoC ini membuktikan alurnya berjalan. Belum membuktikan siswa belajar lebih banyak.
+        </p>
+        <Link className="text-[13px] font-semibold text-accent underline" href="/demo">
+          Pilih peran
+        </Link>
       </footer>
     </>
   );

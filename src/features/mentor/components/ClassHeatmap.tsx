@@ -24,7 +24,7 @@ export function ClassHeatmap({ map }: { map: ClassMap }) {
   return (
     <div className="flex flex-wrap items-start gap-10">
       <section className="min-w-0 flex-[999_1_760px]">
-        <h1 className="text-3xl">Peta kelas</h1>
+        <h1 className="text-4xl">Peta kelas</h1>
         <p className="mt-1.5 text-[13px] text-text-secondary">
           {map.rows.length} siswa · {map.columns.length} subtopik. Warna = segmen; kode di sel = penanda deteksi. Klik sel untuk
           membuka jejak siswa.
@@ -32,7 +32,7 @@ export function ClassHeatmap({ map }: { map: ClassMap }) {
         <ul className="mt-4 flex flex-wrap gap-4 text-[13px]">
           {SEGMENTS.map((s) => (
             <li key={s} className="flex items-center gap-1.5">
-              <span className={`size-3.5 rounded-[3px] ${SEGMENT_BG[s]}`} />
+              <span className={`size-3.5 rounded-md ${SEGMENT_BG[s]}`} />
               {SEGMENT_LABEL.mentor[s]}
             </li>
           ))}
@@ -77,7 +77,7 @@ export function ClassHeatmap({ map }: { map: ClassMap }) {
                           <Link
                             href={`/mentor/students/${row.studentId}`}
                             aria-label={label}
-                            className={`flex h-7 items-center justify-center rounded-[4px] font-mono text-[11px] font-medium ${SEGMENT_BG[cell.segment]} ${ink} ${flags ? "outline-2 -outline-offset-2 outline-foreground" : ""}`}
+                            className={`flex h-7 items-center justify-center rounded-lg font-mono text-[11px] font-medium ${SEGMENT_BG[cell.segment]} ${ink} ${flags ? "outline-2 -outline-offset-2 outline-foreground" : ""}`}
                           >
                             {flags}
                           </Link>

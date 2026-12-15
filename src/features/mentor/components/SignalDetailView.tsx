@@ -19,7 +19,7 @@ function Step({ title, children }: { title: string; children: React.ReactNode })
   return (
     <div className="border-t border-border py-4">
       <h3 className="text-sm">{title}</h3>
-      <div className="mt-2 rounded-xl bg-surface-muted p-3 font-mono text-[13px] leading-relaxed break-words">{children}</div>
+      <div className="mt-2 rounded-2xl bg-surface-muted p-3 font-mono text-[13px] leading-relaxed break-words">{children}</div>
     </div>
   );
 }
@@ -42,7 +42,7 @@ export function SignalDetailView({ detail }: { detail: SignalDetail }) {
           <KindChip kind={card.kind} />
           <span className="text-[13px] text-text-secondary">Saran untuk mentor · tidak mengubah nilai apa pun</span>
         </div>
-        <h1 className="mt-3 text-3xl">
+        <h1 className="mt-3 text-4xl">
           {card.studentName}: {card.finding}
         </h1>
         <dl className="mt-5 flex flex-wrap gap-8">
@@ -70,7 +70,7 @@ export function SignalDetailView({ detail }: { detail: SignalDetail }) {
           </Link>
         </p>
         {card.response ? (
-          <div className="mt-5 rounded-xl bg-surface-muted p-4">
+          <div className="mt-5 rounded-2xl bg-surface-muted p-4">
             <p className="text-[13px] text-text-secondary">
               Tanggapan {card.studentName}, {fmtDay(card.response.createdAt)}
             </p>

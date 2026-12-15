@@ -12,11 +12,13 @@ export function HomeView({ home }: { home: StudentHome }) {
   return (
     <>
       <div className="flex flex-wrap items-start gap-10">
-        <section className="min-w-0 flex-[999_1_560px]">
-          <h1 className="text-3xl">{next ? `Latihan berikutnya: ${next.title}` : "Belum ada saran latihan"}</h1>
-          <p className="mt-2 text-[13px] text-text-secondary">Halo, {home.name}</p>
-          <p className="mt-3 max-w-2xl">{next ? next.reason : "Pilih salah satu paket di samping untuk mulai berlatih."}</p>
-          <div className="mt-5 flex flex-wrap gap-3">
+        <section className="min-w-0 flex-[999_1_560px] rounded-[2rem] bg-[#5B3DF5] p-8 text-white [--accent-foreground:#15133D] [--accent-strong:#BDE63F] [--accent:var(--lime)] sm:p-10">
+          <p className="inline-flex rounded-full bg-white/20 px-3.5 py-1.5 text-[13px] font-bold">Halo, {home.name}</p>
+          <h1 className="mt-5 text-4xl leading-[1.05] sm:text-5xl">{next ? next.title : "Belum ada saran latihan"}</h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-white/85">
+            {next ? next.reason : "Pilih salah satu paket di samping untuk mulai berlatih."}
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
             {next ? <StartExamButton examId={next.examId}>Kerjakan {next.title}</StartExamButton> : null}
             {home.lastSessionId ? (
               <LinkButton variant="secondary" href={`/student/sessions/${home.lastSessionId}`}>
@@ -51,7 +53,7 @@ export function HomeView({ home }: { home: StudentHome }) {
       </div>
 
       <section className="mt-14">
-        <h2 className="text-[22px]">Peta topikmu</h2>
+        <h2 className="text-2xl">Peta topikmu</h2>
         <p className="mt-1 text-[13px] text-text-secondary">
           Bukan nilai rapor. Ini gambaran dari latihanmu sendiri, tanpa perbandingan dengan teman.
         </p>

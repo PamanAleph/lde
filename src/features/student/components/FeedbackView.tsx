@@ -26,10 +26,13 @@ export function FeedbackView({ result }: { result: SessionResult }) {
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-start gap-10">
-        <section className="min-w-0 flex-[999_1_600px]" data-testid="feedback">
-          <h1 className="text-3xl">{good}</h1>
-          <p className="mt-4 max-w-2xl">{improve}</p>
-          <p className="mt-2 max-w-2xl">{next}</p>
+        <section
+          className="min-w-0 flex-[999_1_600px] rounded-[2rem] bg-[#5B3DF5] p-8 text-white [--accent-foreground:#15133D] [--accent-strong:#BDE63F] [--accent:var(--lime)] sm:p-10"
+          data-testid="feedback"
+        >
+          <h1 className="text-4xl leading-[1.1]">{good}</h1>
+          <p className="mt-4 max-w-2xl text-white/90">{improve}</p>
+          <p className="mt-2 max-w-2xl text-white/90">{next}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <StartExamButton examId={result.retryExamId}>Kerjakan lagi</StartExamButton>
             <LinkButton variant="secondary" href="/student">
@@ -53,7 +56,7 @@ export function FeedbackView({ result }: { result: SessionResult }) {
         <h2 className="text-lg">Jawaban per soal</h2>
         <ol className="mt-3 grid grid-cols-5 gap-2 md:grid-cols-10">
           {result.answers.map((a) => (
-            <li key={a.position} className="flex flex-col items-center gap-1.5 rounded-xl border border-border py-3">
+            <li key={a.position} className="flex flex-col items-center gap-1.5 rounded-2xl border border-border py-3">
               <span className="font-mono text-[13px] text-text-secondary">{a.position}</span>
               {a.isCorrect === null ? (
                 <span className="flex size-5 items-center justify-center rounded-full border border-dashed border-[var(--border-strong)]">

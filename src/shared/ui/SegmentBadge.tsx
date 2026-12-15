@@ -12,7 +12,7 @@ export const SEGMENT_BG: Record<Segment, string> = {
 export function SegmentBadge({ segment, audience }: { segment: Segment; audience: "mentor" | "student" }) {
   return (
     <span className="inline-flex items-center gap-2 text-sm font-medium">
-      <span aria-hidden="true" className={`size-3 shrink-0 rounded-[3px] ${SEGMENT_BG[segment]}`} />
+      <span aria-hidden="true" className={`size-3 shrink-0 rounded-md ${SEGMENT_BG[segment]}`} />
       {SEGMENT_LABEL[audience][segment]}
     </span>
   );

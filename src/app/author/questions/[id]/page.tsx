@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <p className="mt-2 flex items-center gap-2 text-[13px] text-text-secondary">
           versi {row.version} <StatusBadge status={row.status} />
         </p>
-        <h1 className="mt-1.5 mb-6 text-3xl">Soal {row.subtopicName.toLowerCase()}</h1>
+        <h1 className="mt-1.5 mb-6 text-4xl">Soal {row.subtopicName.toLowerCase()}</h1>
         <QuestionForm key={row.version} initial={detail.input} options={options} status={row.status} version={row.version} />
       </div>
       <aside className="min-w-0 flex-[1_1_380px]">

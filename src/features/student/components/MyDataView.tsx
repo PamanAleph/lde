@@ -26,7 +26,7 @@ const END: Record<EndReason, string> = { selesai: "selesai", waktu_habis: "waktu
 export function MyDataView({ data }: { data: MyData }) {
   return (
     <>
-      <h1 className="text-3xl">Data yang tercatat tentang kamu</h1>
+      <h1 className="text-4xl">Data yang tercatat tentang kamu</h1>
       <p className="mt-2 max-w-3xl">
         Semua yang dipakai sistem untuk memberi saran ada di sini. Di catatan, kamu disebut{" "}
         <span className="font-mono">{data.pseudonym}</span>; nama aslimu hanya disimpan di satu tabel akun.
@@ -72,7 +72,7 @@ export function MyDataView({ data }: { data: MyData }) {
               <p className="mt-0.5 font-medium">{label.text}</p>
               <p className="mt-1.5 text-[13px] text-text-secondary">{label.basis}</p>
               {label.response ? (
-                <p className="mt-3 rounded-xl bg-surface-muted p-3 text-sm">
+                <p className="mt-3 rounded-2xl bg-surface-muted p-3 text-sm">
                   Tanggapanmu, {fmtDay(label.response.createdAt)}: &quot;{label.response.text}&quot;
                 </p>
               ) : (

@@ -40,7 +40,7 @@ export function OverviewView({ data }: { data: AdminOverview }) {
                 <div
                   role="img"
                   aria-label={ORDER.map((k) => `${SEGMENT_LABEL.mentor[k]} ${s.counts[k]}`).join(", ")}
-                  className="flex h-5 overflow-hidden rounded-[4px]"
+                  className="flex h-5 overflow-hidden rounded-lg"
                 >
                   {ORDER.map((k) => (
                     <div key={k} className={SEGMENT_BG[k]} style={{ flex: s.counts[k] }} />
@@ -56,7 +56,7 @@ export function OverviewView({ data }: { data: AdminOverview }) {
         <ul className="mt-4 flex flex-wrap gap-4 text-[13px]">
           {ORDER.map((k) => (
             <li key={k} className="flex items-center gap-1.5">
-              <span className={`size-3.5 rounded-[3px] ${SEGMENT_BG[k]}`} />
+              <span className={`size-3.5 rounded-md ${SEGMENT_BG[k]}`} />
               {SEGMENT_LABEL.mentor[k]}
             </li>
           ))}

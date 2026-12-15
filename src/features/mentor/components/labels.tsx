@@ -32,11 +32,11 @@ export function KindChip({ kind }: { kind: SignalKind }) {
       }`}
     >
       {KIND_CODE[kind] ? (
-        <span className={`rounded-[3px] px-1.5 font-mono text-xs text-background ${warn ? "bg-warning" : "bg-foreground"}`}>
+        <span className={`rounded-md px-1.5 font-mono text-xs text-background ${warn ? "bg-warning" : "bg-foreground"}`}>
           {KIND_CODE[kind]}
         </span>
       ) : (
-        <span aria-hidden="true" className="ml-1.5 size-2.5 rounded-[2px] bg-segment-weak" />
+        <span aria-hidden="true" className="ml-1.5 size-2.5 rounded-full bg-segment-weak" />
       )}
       {KIND_LABEL[kind]}
     </span>

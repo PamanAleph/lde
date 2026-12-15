@@ -21,7 +21,7 @@ export function SignalCardItem({ card, isNew, onChanged }: { card: SignalCard; i
     <article
       data-testid="signal-card"
       data-student={card.studentId}
-      className={`rounded-[var(--radius-surface)] border bg-surface ${card.decision ? "border-border opacity-75" : "border-[var(--border-strong)]"}`}
+      className={`rounded-[var(--radius-surface)] border bg-surface ${card.decision ? "border-border opacity-75" : "border-border shadow-[var(--shadow-raised)]"}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-5">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -51,7 +51,7 @@ export function SignalCardItem({ card, isNew, onChanged }: { card: SignalCard; i
         ))}
       </dl>
       {card.response ? (
-        <p className="mx-6 mt-3.5 rounded-xl bg-surface-muted px-3.5 py-2.5 text-sm">
+        <p className="mx-6 mt-3.5 rounded-2xl bg-surface-muted px-3.5 py-2.5 text-sm">
           <span className="text-[13px] text-text-secondary">Tanggapan siswa:</span> &quot;{card.response.text}&quot;
         </p>
       ) : null}

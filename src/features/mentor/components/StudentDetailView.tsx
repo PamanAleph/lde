@@ -15,7 +15,7 @@ export function StudentDetailView({ student }: { student: StudentDetail }) {
       <Breadcrumb items={[{ label: "Kelas", href: "/mentor/class" }, { label: student.name }]} />
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl">{student.name}</h1>
+          <h1 className="text-4xl">{student.name}</h1>
           <p className="mt-0.5 text-[13px] text-text-secondary">
             {student.sessionCount} sesi · {student.answerCount} jawaban
             {student.lastAt ? ` · terakhir ${fmtDay(student.lastAt)}` : ""}
@@ -84,7 +84,7 @@ export function CompareView({ students }: { students: StudentDetail[] }) {
   return (
     <>
       <Breadcrumb items={[{ label: "Perlu perhatian", href: "/mentor" }, { label: "Bandingkan jejak" }]} />
-      <h1 className="mt-2 text-3xl">Dua jejak berdampingan</h1>
+      <h1 className="mt-2 text-4xl">Dua jejak berdampingan</h1>
       <p className="mt-1.5 text-[13px] text-text-secondary">Sama-sama benar, tetapi cara sampainya bisa sangat berbeda.</p>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         {students.map((s) => (

@@ -29,7 +29,7 @@ export function FamilyEditor({ draft, index, mentorName }: { draft: FamilyDraft;
   return (
     <div className="flex flex-wrap items-start gap-10">
       <section className="min-w-0 flex-[999_1_560px]">
-        <h1 className="text-3xl">
+        <h1 className="text-4xl">
           {draft.studentName} · untuk {draft.guardianName}
         </h1>
         <p className="mt-2 text-[13px] text-text-secondary">Ringkasan keluarga · minggu {fmtDay(draft.weekOf)}</p>
@@ -90,7 +90,7 @@ export function FamilyEditor({ draft, index, mentorName }: { draft: FamilyDraft;
           </p>
         ) : null}
         {approved ? (
-          <div role="status" className="mt-4 rounded-xl border border-border p-4">
+          <div role="status" className="mt-4 rounded-2xl border border-border p-4">
             <p className="font-medium">
               Disetujui oleh {mentorName}
               {readAt ? ` · dibaca keluarga ${fmtDay(readAt)}` : ""}

@@ -27,7 +27,7 @@ export function QuestionStats({ detail }: { detail: QuestionDetail }) {
               ["Daya pembeda", stats.discrimination === null ? "-" : fmtNum(stats.discrimination, 2)],
               ["Median waktu", `${fmtNum(stats.medianSec, 0)} dtk`],
             ].map(([term, value]) => (
-              <div key={term} className="rounded-xl bg-surface-muted p-3">
+              <div key={term} className="rounded-2xl bg-surface-muted p-3">
                 <dt className="text-[13px] text-text-secondary">{term}</dt>
                 <dd className="font-mono text-lg">{value}</dd>
               </div>

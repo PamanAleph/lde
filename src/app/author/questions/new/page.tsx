@@ -9,7 +9,7 @@ export default async function Page() {
   return (
     <div className="max-w-3xl">
       <Breadcrumb items={[{ label: "Bank soal", href: "/author" }, { label: "Soal baru" }]} />
-      <h1 className="mt-2 mb-6 text-3xl">Tulis soal baru</h1>
+      <h1 className="mt-2 mb-6 text-4xl">Tulis soal baru</h1>
       <QuestionForm options={options} />
     </div>
   );

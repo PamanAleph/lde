@@ -13,10 +13,13 @@ export function RoleNav({ role, items, who }: { role: string; items: NavItem[]; 
     return hit && (!best || item.href.length > best.href.length) ? item : best;
   }, undefined);
   return (
-    <header className="border-b border-border bg-surface">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
         <nav aria-label={role} className="flex flex-wrap items-center">
-          <Link href="/" className="inline-flex min-h-14 items-center pr-3 font-medium">
+          <Link href="/" className="inline-flex min-h-16 items-center gap-2.5 pr-5 text-xl font-extrabold tracking-tight">
+            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-[10px] bg-accent">
+              <span className="size-2.5 rounded-full bg-[var(--lime)]" />
+            </span>
             LDE
           </Link>
           {items.map((item) => (
@@ -24,7 +27,7 @@ export function RoleNav({ role, items, who }: { role: string; items: NavItem[]; 
               key={item.href}
               href={item.href}
               aria-current={active === item ? "page" : undefined}
-              className="inline-flex min-h-14 items-center px-3 text-sm text-text-secondary aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--accent)]"
+              className="my-2 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-text-secondary hover:bg-surface-muted aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
             >
               {item.label}
             </Link>

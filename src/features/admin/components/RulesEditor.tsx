@@ -155,13 +155,13 @@ export function RulesEditor({ versions }: { versions: RuleVersionRow[] }) {
 
   return (
     <>
-      <h1 className="text-3xl">Versi aturan</h1>
+      <h1 className="text-4xl">Versi aturan</h1>
       <p className="mt-1.5 max-w-3xl text-[13px] text-text-secondary">
         Semua ambang dan bobot adalah titik awal yang dikalibrasi. Geser satu ambang dan lihat berapa sinyal muncul atau hilang
         sebelum menyimpan. Keputusan mentor tidak ikut terhapus saat dihitung ulang.
       </p>
       {message ? (
-        <p role={message.ok ? "status" : "alert"} className={`mt-4 rounded-xl bg-surface-muted p-3 ${message.ok ? "" : "text-danger"}`}>
+        <p role={message.ok ? "status" : "alert"} className={`mt-4 rounded-2xl bg-surface-muted p-3 ${message.ok ? "" : "text-danger"}`}>
           {message.text}
         </p>
       ) : null}
@@ -171,7 +171,7 @@ export function RulesEditor({ versions }: { versions: RuleVersionRow[] }) {
           <h2 className="text-base">Riwayat</h2>
           <ol className="mt-2 flex flex-col gap-3">
             {versions.map((v) => (
-              <li key={v.id} className="rounded-xl border border-border p-3">
+              <li key={v.id} className="rounded-2xl border border-border p-3">
                 <p className="flex items-center gap-2 font-medium">
                   {v.label}
                   {v.active ? (

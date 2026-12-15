@@ -1,6 +1,24 @@
 @import "tailwindcss";
 
 :root {
+  /* Edutech palette: lavender ground, indigo ink, violet action, lime highlight. */
+  --background: #F5F3FF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-muted: #ECE8FF;
+  --foreground: #15133D;
+  --text-secondary: #4A476E;
+  --text-muted: #5C5A7E;
+  --border: #E4E0F7;
+  --border-subtle: #EEEBFB;
+  --border-strong: #C9C3EA;
+  --lime: #CDF551;
+  --ink: #15133D;
+  --radius-control: 1rem;
+  --radius-panel: 1.5rem;
+  --radius-surface: 1.75rem;
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
+  --font-body: var(--font-jakarta), system-ui, sans-serif;
   --segment-mastered: #1D4E89;
   --segment-slow: #9DBEE3;
   --segment-growing: #F2D49B;
@@ -22,6 +40,7 @@
   --color-segment-slow: var(--segment-slow);
   --color-segment-growing: var(--segment-growing);
   --color-segment-weak: var(--segment-weak);
+  --font-weight-medium: 600;
   --font-sans: var(--font-body);
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
@@ -32,20 +51,28 @@ body {
   font-family: var(--font-body);
 }
 
+:root[data-accent="violet"] {
+  --accent: #5B3DF5;
+  --accent-strong: #4528D0;
+  --accent-subtle: rgb(91 61 245 / 0.1);
+  --accent-foreground: #FFFFFF;
+  --control-on: #5B3DF5;
+}
+
 @layer base {
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.02em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
   strong,
   b,
   th,
   legend {
-    font-weight: 500;
+    font-weight: 700;
   }
   :focus-visible {
     outline: 2px solid color-mix(in oklab, var(--accent-strong) 72%, transparent);

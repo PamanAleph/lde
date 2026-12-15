@@ -25,7 +25,7 @@ export function ResponseForm({ flagId }: { flagId: string }) {
 
   if (sent) {
     return (
-      <div role="status" className="mt-4 rounded-xl bg-surface-muted p-4">
+      <div role="status" className="mt-4 rounded-2xl bg-surface-muted p-4">
         <p className="font-medium">Tanggapan terkirim</p>
         <p className="mt-1 text-sm">Mentormu akan melihatnya di kartu sinyal ini sebelum memutuskan apa pun.</p>
       </div>

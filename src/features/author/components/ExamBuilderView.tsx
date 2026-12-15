@@ -43,7 +43,7 @@ export function ExamBuilderView({ builder }: { builder: ExamBuilder }) {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl">{title}</h1>
+          <h1 className="text-4xl">{title}</h1>
           <p className="mt-2 text-[13px] text-text-secondary">
             Satu paket untuk semua siswa. Urutan soal tetap; urutan opsi diacak per sesi supaya bias posisi tetap terdeteksi.
           </p>

@@ -275,9 +275,25 @@ async function processEnded(tx: Db, studentId: string, sessionIds: string[]) {
  * Once a session has ended its result (and the keys behind it) is visible, so nothing may be added
  * after the end. Skips, without an error, events at or past the end's seq and, when the end is
  * already stored, events reusing a stored seq, plus any new choice or help for a question whose
- * answer is stored (a seq below the original would otherwise win). Other missing events still arrive late.
+ * answer is stored (a seq below the original would otherwise win). Other missing events still arrive
+ * late, until the deadline plus a 30 s grace. A server-written end uses a reserved high seq, so it
+ * does not hide the events the client had not flushed yet.
  */
-async function withoutStale(tx: Db, sessionIds: string[], events: ClientEvent[]): Promise<ClientEvent[]> {
+async function withoutStale(
+  tx: Db,
+  sessions: Map<string, typeof t.sessions.$inferSelect>,
+  events: ClientEvent[],
+  now: number,
+): Promise<ClientEvent[]> {
+  const sessionIds = [...sessions.keys()];
+  // Nothing that happened after the deadline counts. The client clock is capped by ours.
+  const onTime = (e: ClientEvent) => {
+    if (e.type === "session_start" || e.type === "session_end") return true;
+    const s = sessions.get(e.sessionId)!;
+    const deadline = Date.parse(s.startedAt) + s.timeLimitSec * 1000;
+    return Math.min(Date.parse(e.clientTs), now) <= deadline + GRACE_MS;
+  };
+  events = events.filter(onTime);
   const stored = await tx
     .select({ sessionId: t.events.sessionId, seq: t.events.seq, type: t.events.type, payload: t.events.payload })
     .from(t.events)
@@ -351,15 +367,25 @@ export async function ingestEvents(
     if (sessions.length !== ids.length || sessions.some((s) => s.studentId !== studentId)) {
       throw new PipelineError("forbidden", "Sesi bukan milik siswa ini");
     }
-    const byId = new Map(sessions.map((s) => [s.id, s]));
+    const now = new Date();
+    // A session past deadline + grace is over, whoever is still sending.
+    let overdue = false;
+    for (const s of sessions) {
+      const deadline = Date.parse(s.startedAt) + s.timeLimitSec * 1000;
+      if (!s.endedAt && now.getTime() > deadline + GRACE_MS) {
+        overdue = (await closeSession(tx, s.id, "waktu_habis", deadline, now)) || overdue;
+      }
+    }
+    const current = overdue ? await tx.select().from(t.sessions).where(inArray(t.sessions.id, ids)) : sessions;
+    const byId = new Map(current.map((s) => [s.id, s]));
 
-    const fresh = await withoutStale(tx, ids, events);
+    const fresh = await withoutStale(tx, byId, events, now.getTime());
 
     const optionIds = fresh.flatMap((e) => (e.type === "answer_submitted" ? [e.payload.optionId] : []));
     const options = optionIds.length ? await tx.select().from(t.options).where(inArray(t.options.id, optionIds)) : [];
     const correct = new Map(options.map((o) => [o.id, o.isCorrect]));
 
-    const serverTs = new Date().toISOString();
+    const serverTs = now.toISOString();
     const rows = fresh.map((e) => ({ ...e, payload: trustedPayload(e, byId.get(e.sessionId)!, correct), serverTs }));
 
     const inserted = rows.length
@@ -395,6 +421,44 @@ export async function ingestEvents(
 }
 
 const IDLE_MS = 30 * 60_000;
+
+/** Sorts after any seq a client can send, so a server end never shadows events still on their way. */
+export const SERVER_END_SEQ = 2_000_000_000;
+/** Events stamped this long after the deadline still count (clock skew, last flush). */
+export const GRACE_MS = 30_000;
+
+/** Locks, rechecks and closes one session with a server-written end, then processes it. */
+async function closeSession(
+  tx: Db,
+  sessionId: string,
+  reason: "waktu_habis" | "ditinggalkan",
+  endedAt: number,
+  now: Date,
+): Promise<boolean> {
+  const [session] = await tx.select().from(t.sessions).where(eq(t.sessions.id, sessionId)).for("update");
+  if (!session || session.endedAt) return false;
+  const own = await tx.select({ mono: t.events.monoMs }).from(t.events).where(eq(t.events.sessionId, sessionId));
+  const at = now.toISOString();
+  await tx.insert(t.events).values({
+    eventId: ulid(),
+    sessionId,
+    studentId: session.studentId,
+    type: "session_end",
+    seq: SERVER_END_SEQ,
+    clientTs: at,
+    monoMs: Math.max(0, ...own.map((e) => e.mono)),
+    serverTs: at,
+    appVersion: "server",
+    payload: { reason },
+  });
+  await tx
+    .update(t.sessions)
+    .set({ endedAt: new Date(endedAt).toISOString(), endReason: reason })
+    .where(eq(t.sessions.id, sessionId));
+  await lockCohorts(tx);
+  await processEnded(tx, session.studentId, [sessionId]);
+  return true;
+}
 
 /**
  * Closes open sessions nobody will finish: past their deadline (waktu_habis) or silent for 30
@@ -437,34 +501,7 @@ export async function closeStaleSessions(now: Date = new Date()): Promise<number
 
   let closed = 0;
   for (const s of stale) {
-    const did = await db.transaction(async (tx) => {
-      const [session] = await tx.select().from(t.sessions).where(eq(t.sessions.id, s.id)).for("update");
-      if (!session || session.endedAt) return false;
-      const own = await tx
-        .select({ seq: t.events.seq, mono: t.events.monoMs })
-        .from(t.events)
-        .where(eq(t.events.sessionId, s.id));
-      const at = now.toISOString();
-      await tx.insert(t.events).values({
-        eventId: ulid(),
-        sessionId: s.id,
-        studentId: session.studentId,
-        type: "session_end",
-        seq: Math.max(0, ...own.map((e) => e.seq)) + 1,
-        clientTs: at,
-        monoMs: Math.max(0, ...own.map((e) => e.mono)),
-        serverTs: at,
-        appVersion: "server",
-        payload: { reason: s.reason },
-      });
-      await tx
-        .update(t.sessions)
-        .set({ endedAt: new Date(s.endedAt).toISOString(), endReason: s.reason })
-        .where(eq(t.sessions.id, s.id));
-      await lockCohorts(tx);
-      await processEnded(tx, session.studentId, [s.id]);
-      return true;
-    });
+    const did = await db.transaction((tx) => closeSession(tx, s.id, s.reason, s.endedAt, now));
     if (did) closed++;
   }
   return closed;

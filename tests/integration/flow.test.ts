@@ -475,7 +475,7 @@ describe("resume and lazy close", () => {
     expect(unwrap(await getSessionResume(view.sessionId))).toEqual({ ended: true, reason: "waktu_habis" });
     const ends = await endsOf(view.sessionId);
     expect(ends).toHaveLength(1);
-    expect(ends[0]).toMatchObject({ appVersion: "server", seq: 32 });
+    expect(ends[0]).toMatchObject({ appVersion: "server", seq: 2_000_000_000 });
     const features = async () =>
       (await (await db()).select().from(t.answerFeatures).where(eq(t.answerFeatures.sessionId, view.sessionId))).length;
     expect(await features()).toBe(10);
@@ -487,6 +487,73 @@ describe("resume and lazy close", () => {
     // A late client end does not add a second one.
     await post([{ ...(await answerAll(view, null)).at(-1)!, eventId: ulid(), seq: 99 }]);
     expect(await endsOf(view.sessionId)).toHaveLength(1);
+  });
+
+  /** Answers every question; the last question's three events are returned apart, as if still unsent. */
+  async function unsentTail(shift: number) {
+    const view = await guestSession();
+    const all = await answerAll(view, "frac_add_across");
+    const tail = all.slice(-4, -1);
+    await post(all.filter((e) => !tail.includes(e) && e.type !== "session_end"));
+    const database = await db();
+    // The deadline passed `shift` seconds ago.
+    await database
+      .update(t.sessions)
+      .set({ startedAt: new Date(Date.now() - (view.timeLimitSec + shift) * 1000).toISOString() })
+      .where(eq(t.sessions.id, view.sessionId));
+    expect(await closeStaleSessions()).toBe(1);
+    return { view, tail };
+  }
+  const answersIn = async (sessionId: string) =>
+    (await (await db()).select().from(t.answerFeatures).where(eq(t.answerFeatures.sessionId, sessionId))).length;
+
+  it("counts answers flushed after a server close, within the grace window", async () => {
+    const { view, tail } = await unsentTail(10);
+    expect(await answersIn(view.sessionId)).toBe(9);
+    expect(await (await post(tail)).json()).toEqual({ accepted: 3, duplicates: 0 });
+    expect(await answersIn(view.sessionId)).toBe(10);
+    const result = await getSessionResult(view.sessionId);
+    if (!result || result === "not_ended") throw new Error("not ended");
+    expect(result.answers.every((a) => a.isCorrect !== null)).toBe(true);
+    expect(result.endReason).toBe("waktu_habis");
+    expect(await endsOf(view.sessionId)).toHaveLength(1);
+
+    // Having seen the result, rewriting an answered question still does nothing.
+    const wrong = result.answers.find((a) => a.isCorrect === false)!;
+    const q = view.questions[wrong.position - 1];
+    const options = await (await db()).select().from(t.options);
+    const right = q.options.find((o) => options.find((x) => x.id === o.id)!.isCorrect)!;
+    const forged = { ...tail[2], eventId: ulid(), seq: 5, payload: { questionId: q.questionId, optionId: right.id } };
+    expect(await (await post([forged as ClientEvent])).json()).toEqual({ accepted: 0, duplicates: 1 });
+    expect(await getSessionResult(view.sessionId)).toEqual(result);
+  });
+
+  it("drops events stamped after the grace window", async () => {
+    const { view, tail } = await unsentTail(60);
+    expect(await (await post(tail)).json()).toEqual({ accepted: 0, duplicates: 3 });
+    expect(await answersIn(view.sessionId)).toBe(9);
+  });
+
+  it("closes an overdue session at ingest and keeps only on-time events", async () => {
+    const view = await guestSession();
+    const all = await answerAll(view, null);
+    const database = await db();
+    const deadline = Date.now() - 120_000;
+    await database
+      .update(t.sessions)
+      .set({ startedAt: new Date(deadline - view.timeLimitSec * 1000).toISOString() })
+      .where(eq(t.sessions.id, view.sessionId));
+    const onTime = all.slice(0, 13).map((e) => ({ ...e, clientTs: new Date(deadline - 60_000).toISOString() }));
+    const late = all.slice(13, -1);
+    // The student kept answering after the timer: clientTs is now, long past deadline + 30 s.
+    const res = await (await post([...onTime, ...late])).json();
+    expect(res).toEqual({ accepted: onTime.length, duplicates: late.length });
+    expect(await answersIn(view.sessionId)).toBe(4);
+    const ends = await endsOf(view.sessionId);
+    expect(ends).toHaveLength(1);
+    expect(ends[0].payload).toEqual({ reason: "waktu_habis" });
+    const [row] = await database.select().from(t.sessions).where(eq(t.sessions.id, view.sessionId));
+    expect([row.endReason, Date.parse(row.endedAt!)]).toEqual(["waktu_habis", expect.closeTo(deadline, -3)]);
   });
 
   it("closes a session silent for 30 minutes as ditinggalkan, but not before", async () => {

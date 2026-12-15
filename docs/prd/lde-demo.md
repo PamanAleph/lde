@@ -223,7 +223,7 @@ Each stage is committed on its own.
 
 - [ ] `/student` shows the topic map in student vocabulary, a four-week trend, available exams and the next suggested practice; no ranking.
 - [ ] `startSession(examId)` creates a session, shuffles option order and returns questions without answer keys; no response before session end reveals a key.
-- [ ] Session screen: one question per screen, progress, time left, hint, skip, return, finish; time-out ends with `waktu habis`, leaving with `ditinggalkan`.
+- [ ] Session screen: one question per screen, progress, time left, hint, skip, return, finish; time-out ends with `waktu habis` (server deadline), the exit button with `ditinggalkan`, and 30 minutes without events also with `ditinggalkan`; reloading or closing the tab does not end the session.
 - [ ] Each of the 10 event types is emitted by its trigger with the payload above.
 - [ ] Events are buffered in memory and IndexedDB, sent every 5 s or 20 events, and the rest via `navigator.sendBeacon` on close.
 - [ ] `POST /api/events` validates with the Zod schema shared with the client, accepts at most 50 per batch, returns `{accepted, duplicates}`, ignores a repeated `eventId`, and rejects events for another student's session.

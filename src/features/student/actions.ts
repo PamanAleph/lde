@@ -139,7 +139,7 @@ export async function getSessionResume(sessionId: string): Promise<ActionResult<
     questions: view.questions,
     answeredIds: view.answeredIds,
     currentIndex: index,
-    lastSeq: Math.max(0, ...events.map((e) => e.seq)),
+    lastSeq: Math.max(0, ...events.filter((e) => e.type !== "session_end").map((e) => e.seq)),
     lastMonoMs: Math.max(0, ...events.map((e) => e.mono)),
     secondsLeft: Math.max(0, Math.ceil(left / 1000)),
     serverNow: now.toISOString(),

@@ -47,7 +47,9 @@ Extending:
 ## Known limitations
 - Neon migration and seed have never been run. Only PGlite is verified.
 - A crafted client can use `seq` gaps to fill a never-answered question after seeing the result. Timing events could be shifted the same way. Accepted because real late batches must be accepted.
-- Reloading the page ends the exam session.
+- Reloading, closing the tab or going back only flushes events; the student continues the session. A session ends by the exit button (`ditinggalkan`), finishing (`selesai`), the server deadline `startedAt + timeLimitSec` (`waktu_habis`), or 30 minutes without events (`ditinggalkan`). The deadline never pauses.
+- An idle session closes only when some request runs `closeStaleSessions` (student, mentor or cron traffic).
+- Events stamped up to 30 s after the deadline still count; later ones are dropped. A client that leaves seq gaps can still fill a never-answered question inside that window; answered questions cannot be rewritten.
 - The open "perlu dicek mentor" (`D1_VERIFY`) carry-over holds only within one rule version. A new version starts from its own detections.
 - `/demo` and guest access have no password and no rate limit. Never store real student data.
 - Dark theme and reduced motion are not verified.

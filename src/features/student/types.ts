@@ -73,6 +73,7 @@ export type SessionResult = {
   sessionId: string;
   title: string;
   endedAt: string;
+  endReason: EndReason;
   durationSec: number;
   correct: number;
   total: number;

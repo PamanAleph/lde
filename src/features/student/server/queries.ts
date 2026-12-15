@@ -160,6 +160,7 @@ export async function getSessionResult(sessionId: string): Promise<SessionResult
     sessionId: session.id,
     title: exam.title,
     endedAt: session.endedAt,
+    endReason: session.endReason ?? "ditinggalkan",
     durationSec: Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 1000),
     correct,
     total,

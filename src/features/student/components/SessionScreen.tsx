@@ -185,17 +185,13 @@ function SessionRunner({ view, resume }: { view: SessionView; resume: Resumed })
               </div>
             ) : null}
 
-            {s.submitted ? (
-              <div role="status" className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-4">
-                <p>Jawaban terkirim. Benar atau salah dihitung server, jadi kamu akan melihatnya di akhir sesi.</p>
-                {s.next !== null ? (
-                  <Button variant="secondary" onClick={() => s.goTo(s.next!)} disabled={s.locked}>
-                    Soal berikutnya
-                  </Button>
-                ) : (
-                  <p className="text-[13px] text-text-secondary">Semua soal sudah terkirim. Tekan Selesai.</p>
-                )}
-              </div>
+            {/* Announced to screen readers only. Nothing says whether the answer was right. */}
+            <p role="status" data-testid="saved" className="sr-only">
+              {s.saved}
+            </p>
+
+            {s.submitted && s.next === null ? (
+              <p className="mt-5 text-[13px] text-text-secondary">Semua soal sudah dijawab. Tekan Selesai.</p>
             ) : null}
 
             {s.elsewhere ? (

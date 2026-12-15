@@ -32,7 +32,7 @@ test("student session emits all ten event types and ends with feedback", async (
   await expect(page.getByTestId("event-log")).toContainText("question_shown");
 
   await answerCurrent(page);
-  await page.getByRole("button", { name: "Soal berikutnya" }).click();
+  await expect(page.getByText("Soal 2 dari")).toBeVisible();
   await page.getByRole("button", { name: "Buka petunjuk" }).click();
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

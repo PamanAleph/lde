@@ -20,9 +20,11 @@ export function recordEvents(page: Page) {
 }
 
 export async function answerCurrent(page: Page) {
+  const saved = page.getByTestId("saved");
+  const before = await saved.textContent();
   await page.getByRole("radiogroup", { name: "Pilihan jawaban" }).getByRole("radio").first().click();
   await page.getByRole("button", { name: "Kirim jawaban" }).click();
-  await expect(page.getByText("Jawaban terkirim.")).toBeVisible();
+  await expect(saved).not.toHaveText(before ?? "");
 }
 
 /** Arc ConfirmMorph ignores a press that lands while the question is still morphing in. */

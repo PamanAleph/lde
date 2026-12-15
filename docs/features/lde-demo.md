@@ -44,6 +44,10 @@ Extending:
 - `scripts/` migrate, seed, check
 - `tests/unit/`, `tests/integration/`, `tests/e2e/`
 
+## Differences from the design
+- After "Kirim jawaban" the student goes straight to the next unanswered question. The design's confirmation panel and "Soal berikutnya" button are gone, and no correctness is shown. A screen reader announces "Jawaban tersimpan, n dari m soal". With nothing left to answer the screen stays and says to press "Selesai".
+- Answered questions stay reachable with "Kembali ke soal N" and are read only.
+
 ## Known limitations
 - Neon migration and seed have never been run. Only PGlite is verified.
 - A crafted client can use `seq` gaps to fill a never-answered question after seeing the result. Timing events could be shifted the same way. Accepted because real late batches must be accepted.

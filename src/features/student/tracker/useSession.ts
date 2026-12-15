@@ -31,6 +31,7 @@ export function useSession(view: SessionView, resume: Resumed) {
   const [sendFailed, setSendFailed] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(resume.secondsLeft);
   const [elsewhere, setElsewhere] = useState(false);
+  const [saved, setSaved] = useState("");
 
   const indexRef = useRef(resume.currentIndex);
   // Server time left, counted down on the local monotonic clock so a changed system clock does not move it.
@@ -219,7 +220,13 @@ export function useSession(view: SessionView, resume: Resumed) {
     const optionId = picksRef.current[question.questionId];
     if (locked || submitted || !optionId) return;
     tracker.emit("answer_submitted", { questionId: question.questionId, optionId });
-    setAnswered((a) => [...a, question.questionId]);
+    const done = [...answered, question.questionId];
+    setAnswered(done);
+    setSaved(`Jawaban tersimpan, ${done.length} dari ${questions.length} soal`);
+    // Straight on to the next unanswered question after this one, wrapping around. None left: stay here.
+    const open = questions.findIndex((q, i) => i > index && !done.includes(q.questionId));
+    const next = open >= 0 ? open : questions.findIndex((q) => !done.includes(q.questionId));
+    if (next >= 0) show(next);
   }
 
   function openHint() {
@@ -259,6 +266,7 @@ export function useSession(view: SessionView, resume: Resumed) {
     ending,
     sendFailed,
     remaining,
+    saved,
     next: nextOpen(),
     select,
     reselect,

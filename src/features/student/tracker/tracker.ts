@@ -1,7 +1,7 @@
 import { ulid } from "ulid";
 import { MAX_BATCH, type ClientEvent, type EventType } from "@/shared/events";
 import { planResume, type ResumePlan } from "./resume";
-import { loadEvents, loadLastWall, removeEvents, saveEvent, saveLastWall } from "./storage";
+import { loadEvents, loadLastClock, removeEvents, saveEvent, saveLastClock } from "./storage";
 
 export const APP_VERSION = "0.1.0";
 export const FLUSH_MS = 5000;
@@ -62,7 +62,7 @@ export class EventTracker {
         lastSeq: this.session.lastSeq,
         lastMonoMs: this.session.lastMonoMs,
         stored: current,
-        lastWallMs: loadLastWall(this.session.sessionId),
+        lastClock: loadLastClock(this.session.sessionId),
         nowMs: Date.now(),
       });
       this.seq = Math.max(this.seq, plan.nextSeq);
@@ -88,7 +88,7 @@ export class EventTracker {
     } as ClientEvent;
     this.queue.push(event);
     this.log = [event, ...this.log].slice(0, LOG_LIMIT);
-    saveLastWall(this.session.sessionId, Date.now());
+    saveLastClock(this.session.sessionId, { wall: Date.now(), mono: event.monoMs });
     void saveEvent(event);
     this.publish();
     if (this.queue.length >= FLUSH_COUNT) void this.flush();
@@ -169,7 +169,8 @@ export class EventTracker {
 
   /** For page close. The server ignores duplicates of anything already in flight. */
   beacon() {
-    saveLastWall(this.session.sessionId, Date.now());
+    // Time on screen since the last event must survive the reload, so the clock is stored as it is now.
+    saveLastClock(this.session.sessionId, { wall: Date.now(), mono: performance.now() + this.monoOffset });
     let rest = this.queue;
     while (rest.length > 0) {
       const batch = this.nextBatch(rest);

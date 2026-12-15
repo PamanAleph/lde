@@ -29,20 +29,23 @@ async function run(mode: IDBTransactionMode, work: (store: IDBObjectStore) => vo
   });
 }
 
-// When this browser last emitted for a session. Written synchronously so it survives a closing page, and
-// kept per browser (not per tab) so a reload in a new tab still knows how long the student was away.
-const WALL_KEY = "lde-last-event:";
+// Wall time and session clock of this browser's last emit or pagehide, per session. Written synchronously so
+// it survives a closing page, and per browser (not per tab) so a reload in a new tab knows how long the
+// student was away and how long the question had been on screen before that.
+const CLOCK_KEY = "lde-clock:";
 
-export function saveLastWall(sessionId: string, ms: number) {
+export type LastClock = { wall: number; mono: number };
+
+export function saveLastClock(sessionId: string, clock: LastClock) {
   try {
-    localStorage.setItem(WALL_KEY + sessionId, String(ms));
+    localStorage.setItem(CLOCK_KEY + sessionId, JSON.stringify(clock));
   } catch {}
 }
 
-export function loadLastWall(sessionId: string): number | null {
+export function loadLastClock(sessionId: string): LastClock | null {
   try {
-    const raw = localStorage.getItem(WALL_KEY + sessionId);
-    return raw === null ? null : Number(raw);
+    const clock = JSON.parse(localStorage.getItem(CLOCK_KEY + sessionId) ?? "null") as Partial<LastClock> | null;
+    return clock && Number.isFinite(clock.wall) && Number.isFinite(clock.mono) ? (clock as LastClock) : null;
   } catch {
     return null;
   }

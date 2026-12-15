@@ -70,9 +70,22 @@ for (const beacon of ["delivered", "failed"]) {
     await confirm(page, "Akhiri");
     await expect(page).toHaveURL(new RegExp(`/student/sessions/${id}`));
     await expect(page.getByTestId("feedback")).toBeVisible();
+    await expect(page.getByTestId("end-reason")).toHaveCount(0);
     await expect(page.getByRole("img", { name: /^(benar|salah)$/ })).toHaveCount(2);
   });
 }
+
+test("feedback says when the session was left before finishing", async ({ page }) => {
+  await signIn(page, "Siswa");
+  await page.getByRole("button", { name: /^(Ulangi|Mulai) / }).first().click();
+  await expect(page).toHaveURL(/\/student\/session\//);
+  const id = page.url().split("/").pop();
+  await answerCurrent(page);
+  await page.getByRole("button", { name: "Keluar sesi" }).click();
+  await expect(page).toHaveURL(/\/student$/);
+  await page.goto(`/student/sessions/${id}`);
+  await expect(page.getByTestId("end-reason")).toContainText("Sesi ditinggalkan sebelum selesai");
+});
 
 test("mentor decides on a signal and can undo it", async ({ page }) => {
   await signIn(page, "Mentor");

@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import Link from "next/link";
+import { Alert } from "@/components/arc/alert/alert";
 import { fmtClock, fmtDayTime } from "@/shared/ui/format";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { Panel } from "@/shared/ui/Panel";
@@ -15,6 +16,14 @@ export function FeedbackView({ result }: { result: SessionResult }) {
       <p className="text-[13px] text-text-secondary">
         {result.title} · selesai {fmtDayTime(result.endedAt)} · durasi {fmtClock(result.durationSec)}
       </p>
+
+      {result.endReason === "waktu_habis" ? (
+        <Alert className="mt-4" tone="warning" title="Waktu habis" data-testid="end-reason">
+          Jawaban yang sudah dikirim ikut dinilai
+        </Alert>
+      ) : result.endReason === "ditinggalkan" ? (
+        <Alert className="mt-4" tone="info" title="Sesi ditinggalkan sebelum selesai" data-testid="end-reason" />
+      ) : null}
 
       <div className="mt-4 flex flex-wrap items-start gap-10">
         <section className="min-w-0 flex-[999_1_600px]" data-testid="feedback">

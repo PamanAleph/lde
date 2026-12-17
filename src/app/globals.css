@@ -1,28 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  /* Edutech palette: lavender ground, indigo ink, violet action, lime highlight. */
-  --background: #F5F3FF;
+  /* Edutech palette: lavender ground, indigo ink, violet action, lime highlight.
+     Violet means "you can act on this". Lime is a highlight, always with dark text, on ink or violet.
+     `only light` stops browser auto-dark from repainting the palette; there is no dark theme yet. */
+  color-scheme: only light;
+  --background: #F6F4FE;
   --surface: #FFFFFF;
   --surface-raised: #FFFFFF;
-  --surface-muted: #ECE8FF;
-  --foreground: #15133D;
-  --text-secondary: #4A476E;
-  --text-muted: #5C5A7E;
-  --border: #E4E0F7;
+  --surface-muted: #EFEBFF;
+  --foreground: #17143F;
+  --text-secondary: #47436F;
+  --text-muted: #5F5B82;
+  --border: #E3DEF8;
   --border-subtle: #EEEBFB;
-  --border-strong: #C9C3EA;
+  --border-strong: #C7BFEF;
   --lime: #CDF551;
-  --ink: #15133D;
+  --lime-foreground: #232A05;
+  --shadow-resting: 0 1px 2px rgb(23 20 63 / 0.06);
   --radius-control: 1rem;
   --radius-panel: 1.5rem;
   --radius-surface: 1.75rem;
   --font-display: var(--font-jakarta), system-ui, sans-serif;
   --font-body: var(--font-jakarta), system-ui, sans-serif;
-  --segment-mastered: #1D4E89;
-  --segment-slow: #9DBEE3;
-  --segment-growing: #F2D49B;
-  --segment-weak: #B5470F;
+  --segment-mastered: #35249E;
+  --segment-slow: #B3A6F7;
+  --segment-growing: #F6C35C;
+  --segment-weak: #C4362B;
 }
 
 @theme inline {
@@ -33,6 +37,14 @@
   --color-text-secondary: var(--text-secondary);
   --color-border: var(--border);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-lime: var(--lime);
+  --color-lime-foreground: var(--lime-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -54,9 +66,16 @@ body {
 :root[data-accent="violet"] {
   --accent: #5B3DF5;
   --accent-strong: #4528D0;
-  --accent-subtle: rgb(91 61 245 / 0.1);
+  --accent-subtle: #EDE9FF;
   --accent-foreground: #FFFFFF;
   --control-on: #5B3DF5;
+  --success: #0E7049;
+  --success-soft: #E2F5EC;
+  --warning: #8A5200;
+  --warning-soft: #FFF1D6;
+  --danger: #B42318;
+  --danger-soft: #FDE8E6;
+  --info: #4329CC;
 }
 
 @layer base {

@@ -136,7 +136,7 @@ export function QuestionForm({
         {rows.map((o, i) => (
           <div
             key={o.key}
-            className={`flex flex-wrap items-end gap-3 rounded-2xl border p-3 ${o.isCorrect ? "border-success" : "border-border"}`}
+            className={`flex flex-wrap items-end gap-3 rounded-2xl border p-3 ${o.isCorrect ? "border-success bg-success-soft" : "border-border bg-surface"}`}
           >
             <span className="w-6 pb-2 font-mono font-medium">{letter(i)}</span>
             <div className="min-w-40 flex-1">

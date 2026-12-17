@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Alert } from "@/components/arc/alert/alert";
 import { pickRole } from "@/shared/auth/actions";
 import type { Role } from "@/shared/domain";
+import { LogoMark } from "@/shared/ui/Logo";
 import { JumpToStep } from "@/shared/ui/JumpToStep";
 import { Panel } from "@/shared/ui/Panel";
 import type { DemoState } from "../types";
@@ -48,9 +49,7 @@ export function RolePicker({ state, denied }: { state: DemoState; denied: boolea
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
-            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-[10px] bg-accent">
-              <span className="size-2.5 rounded-full bg-[var(--lime)]" />
-            </span>
+            <LogoMark />
             LDE
           </Link>
           {state.demoMode ? <ResetDemo /> : null}

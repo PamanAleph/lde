@@ -27,7 +27,7 @@ export function FeedbackView({ result }: { result: SessionResult }) {
 
       <div className="mt-4 flex flex-wrap items-start gap-10">
         <section
-          className="min-w-0 flex-[999_1_600px] rounded-[2rem] bg-[#5B3DF5] p-8 text-white [--accent-foreground:#15133D] [--accent-strong:#BDE63F] [--accent:var(--lime)] sm:p-10"
+          className="min-w-0 flex-[999_1_600px] rounded-[2rem] bg-foreground p-8 text-white [--accent-foreground:var(--lime-foreground)] [--accent-strong:#BDE63F] [--accent:var(--lime)] sm:p-10"
           data-testid="feedback"
         >
           <h1 className="text-4xl leading-[1.1]">{good}</h1>

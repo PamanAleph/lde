@@ -28,11 +28,11 @@ export function KindChip({ kind }: { kind: SignalKind }) {
   return (
     <span
       className={`inline-flex items-center gap-2 rounded-full py-1 pr-2.5 pl-1 text-[13px] font-medium ${
-        warn ? "bg-[color-mix(in_oklab,var(--warning)_14%,var(--surface))]" : "bg-surface-muted"
+        warn ? "bg-warning-soft text-warning" : "bg-accent-subtle text-accent-strong"
       }`}
     >
       {KIND_CODE[kind] ? (
-        <span className={`rounded-md px-1.5 font-mono text-xs text-background ${warn ? "bg-warning" : "bg-foreground"}`}>
+        <span className={`rounded-md px-1.5 font-mono text-xs text-white ${warn ? "bg-warning" : "bg-accent-strong"}`}>
           {KIND_CODE[kind]}
         </span>
       ) : (

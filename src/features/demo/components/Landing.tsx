@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { LinkButton } from "@/shared/ui/LinkButton";
+import { LogoMark } from "@/shared/ui/Logo";
 import { DEMO_STEPS } from "@/shared/ui/steps";
 
 const MESSAGES = [
@@ -34,12 +35,7 @@ const HOW = [
   "Langkah berikutnya: uji coba dengan kelompok pembanding.",
 ];
 
-const CARD_TONES = [
-  "bg-surface-muted text-foreground",
-  "bg-[var(--lime)] text-[#22210A]",
-  "bg-surface border border-border text-foreground",
-  "bg-[var(--ink)] text-white",
-];
+const ROLE_NAME = { author: "Penyusun", student: "Siswa", mentor: "Mentor", admin: "Manajemen" };
 
 /** Seconds on a 40 s axis. */
 const TRACKS = [
@@ -60,28 +56,26 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
     <>
       <header className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 text-[22px] font-extrabold tracking-tight">
-          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-2xl bg-accent">
-            <span className="size-3 rounded-full bg-[var(--lime)]" />
-          </span>
+          <LogoMark />
           LDE
         </Link>
         <p className="text-[13px] text-text-secondary">Learning Diagnostics Engine · semua nama rekaan</p>
       </header>
 
       <main className="mx-auto max-w-[1200px] px-4 pb-24 sm:px-8">
-        <section className="flex flex-wrap items-center gap-12 py-12 sm:py-16">
-          <div className="min-w-0 flex-[1_1_520px]">
-            <p className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface py-2 pr-4 pl-2.5 text-sm font-semibold text-text-secondary">
-              <span aria-hidden="true" className="flex size-5 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--ink)]">
+        <section className="mb-5 flex flex-wrap items-stretch gap-5">
+          <div className="min-w-0 flex-[999_1_520px] rounded-[2rem] bg-foreground p-8 text-white [--accent-foreground:var(--lime-foreground)] [--accent-strong:#BDE63F] [--accent:var(--lime)] sm:p-10">
+            <p className="inline-flex items-center gap-2.5 rounded-full bg-lime py-2 pr-4 pl-2.5 text-sm font-semibold text-lime-foreground">
+              <span aria-hidden="true" className="flex size-5 items-center justify-center rounded-full bg-foreground text-lime">
                 <Check size={12} strokeWidth={3.5} />
               </span>
               Diagnostik belajar untuk mentor dan siswa
             </p>
             <h1 className="mt-7 text-5xl leading-[1.02] sm:text-6xl lg:text-[68px]">
               Dua centang hijau yang sama. Dua{" "}
-              <span className="rounded-2xl bg-[var(--lime)] px-3 [box-decoration-break:clone]">cerita berbeda</span>.
+              <span className="text-lime">cerita berbeda</span>.
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-text-secondary">
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/85">
               Dari event perilaku saat latihan soal, sistem memberi mentor sinyal lengkap dengan bukti dan cara mengeceknya.
               Mentor tetap yang memutuskan.
             </p>
@@ -94,8 +88,8 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
               </LinkButton>
             </div>
           </div>
-          <div className="flex-[1_1_320px]">
-            <div className="flex items-center gap-5 rounded-[2.5rem] bg-accent p-7 text-accent-foreground">
+          <div className="flex flex-[1_1_320px]">
+            <div className="flex w-full flex-wrap content-center items-center gap-5 rounded-[2rem] bg-accent p-7 text-accent-foreground">
               {/* eslint-disable-next-line @next/next/no-img-element -- inline data URL */}
               <img src={qr} width={150} height={150} alt={`Kode QR menuju ${tryUrl}`} className="rounded-2xl bg-white p-2" />
               <p className="min-w-0 text-[13px] leading-relaxed text-white/85">
@@ -162,18 +156,18 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
           <h2 className="max-w-xl text-4xl sm:text-5xl">Empat hal yang perlu dibawa pulang</h2>
           <ol className="mt-10 grid gap-5 md:grid-cols-2">
             {MESSAGES.map(([title, body], i) => (
-              <li key={title} className={`flex flex-col justify-between gap-10 rounded-[2rem] p-8 ${CARD_TONES[i]}`}>
-                <span className="font-mono text-[13px] opacity-70">0{i + 1}</span>
+              <li key={title} className="flex flex-col justify-between gap-8 rounded-[2rem] border border-border bg-surface p-8">
+                <span className="font-mono text-[13px] text-accent-strong">0{i + 1}</span>
                 <div>
                   <p className="text-2xl font-extrabold tracking-tight">{title}</p>
-                  <p className="mt-2 max-w-sm leading-relaxed opacity-85">{body}</p>
+                  <p className="mt-2 max-w-sm leading-relaxed text-text-secondary">{body}</p>
                 </div>
               </li>
             ))}
           </ol>
         </section>
 
-        <section className="mt-24 flex flex-wrap gap-10 rounded-[2.5rem] bg-[var(--ink)] p-8 text-white sm:p-12">
+        <section className="mt-24 flex flex-wrap gap-10 rounded-[2.5rem] bg-foreground p-8 text-white sm:p-12">
           <div className="min-w-0 flex-[1_1_340px]">
             <h2 className="text-4xl">Semua yang dicatat, dalam satu daftar</h2>
             <p className="mt-3 leading-relaxed text-white/75">
@@ -197,10 +191,13 @@ export function Landing({ qr, tryUrl }: { qr: string; tryUrl: string }) {
           <p className="mt-2 text-sm text-text-secondary">Data lahir di layar siswa, jadi cerita dimulai dari sana.</p>
           <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {DEMO_STEPS.map((s, i) => (
-              <li key={s.label} className="rounded-3xl border border-border bg-surface p-6">
-                <span className="flex size-10 items-center justify-center rounded-full bg-accent font-extrabold text-accent-foreground">
-                  {i + 1}
-                </span>
+              <li key={s.label} className="rounded-3xl border border-[var(--border-strong)] bg-surface p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-foreground text-lg font-extrabold text-lime">
+                    {i + 1}
+                  </span>
+                  <span className="rounded-full bg-surface-muted px-3 py-1 text-[12px] font-bold">{s.role ? ROLE_NAME[s.role] : "Publik"}</span>
+                </div>
                 <p className="mt-4 text-lg font-extrabold tracking-tight">{s.label}</p>
                 <p className="font-mono text-[13px] text-text-secondary">{s.time}</p>
                 <p className="mt-2 text-sm leading-relaxed text-text-secondary">{HOW[i]}</p>

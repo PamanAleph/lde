@@ -24,7 +24,7 @@ export function FamilySummaryCard({
   const paragraphs = labelled ? parts : text.split(/\n+/).filter(Boolean);
   return (
     <article className="flex flex-col gap-4 rounded-[2rem] bg-surface p-6 shadow-[var(--shadow-resting)] ring-1 ring-border">
-      <p className="self-start rounded-full bg-[var(--lime)] px-3 py-1 text-[12px] font-bold text-[#22210A]">Ringkasan mingguan · minggu {fmtDay(weekOf)}</p>
+      <p className="self-start rounded-full bg-lime px-3 py-1 text-[12px] font-bold text-lime-foreground">Ringkasan mingguan · minggu {fmtDay(weekOf)}</p>
       <Heading className="text-3xl leading-tight">Kabar belajar {childName}</Heading>
       <div className="flex flex-col gap-3">
         {paragraphs.map((paragraph, i) => (

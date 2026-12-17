@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { JumpToStep } from "./JumpToStep";
+import { LogoMark } from "./Logo";
 
 export type NavItem = { href: string; label: string; match?: string[] };
 
@@ -13,13 +14,11 @@ export function RoleNav({ role, items, who }: { role: string; items: NavItem[]; 
     return hit && (!best || item.href.length > best.href.length) ? item : best;
   }, undefined);
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface">
       <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
         <nav aria-label={role} className="flex flex-wrap items-center">
           <Link href="/" className="inline-flex min-h-16 items-center gap-2.5 pr-5 text-xl font-extrabold tracking-tight">
-            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-[10px] bg-accent">
-              <span className="size-2.5 rounded-full bg-[var(--lime)]" />
-            </span>
+            <LogoMark />
             LDE
           </Link>
           {items.map((item) => (
@@ -27,7 +26,7 @@ export function RoleNav({ role, items, who }: { role: string; items: NavItem[]; 
               key={item.href}
               href={item.href}
               aria-current={active === item ? "page" : undefined}
-              className="my-2 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-text-secondary hover:bg-surface-muted aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+              className="my-2 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-text-secondary hover:bg-surface-muted aria-[current=page]:bg-accent-subtle aria-[current=page]:text-accent-strong"
             >
               {item.label}
             </Link>

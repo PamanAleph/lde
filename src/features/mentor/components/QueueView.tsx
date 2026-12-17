@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { Select } from "@/components/arc/select/select";
 import { KIND_LABEL, type SignalKind } from "@/shared/domain";
-import { Panel } from "@/shared/ui/Panel";
 import type { FeedResponse, MentorQueue } from "../types";
 import { KIND_CODE } from "./labels";
 import { SignalCardItem } from "./SignalCardItem";
@@ -125,17 +124,20 @@ export function QueueView({ initial }: { initial: MentorQueue }) {
       </section>
 
       <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
-        <Panel>
+        <section className="rounded-[var(--radius-surface)] bg-foreground p-6 text-white">
           <h2 className="text-base">Keputusanmu hari ini</h2>
           <p className="mt-1.5 font-mono text-3xl">
             {decided.length}
-            <span className="text-base text-text-secondary"> / {open.length + decided.length} kartu</span>
+            <span className="text-base text-white/75"> / {open.length + decided.length} kartu</span>
           </p>
-          <p className="mt-1.5 text-[13px] text-text-secondary">
+          <div aria-hidden="true" className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
+            <div className="h-full rounded-full bg-lime" style={{ width: `${(decided.length / Math.max(1, open.length + decided.length)) * 100}%` }} />
+          </div>
+          <p className="mt-3 text-[13px] text-white/75">
             Batas: {queue.dailyCap} saran per mentor per hari, maksimal 3 per siswa. Keputusanmu dipakai manajemen untuk mengukur
             ketepatan label.
           </p>
-        </Panel>
+        </section>
         <div>
           <h2 className="text-base">Belum cukup data</h2>
           <p className="mt-1 text-[13px] text-text-secondary">Tidak dijadikan kartu sampai ada minimal 5 jawaban efektif.</p>

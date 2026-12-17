@@ -12,7 +12,7 @@ export function HomeView({ home }: { home: StudentHome }) {
   return (
     <>
       <div className="flex flex-wrap items-start gap-10">
-        <section className="min-w-0 flex-[999_1_560px] rounded-[2rem] bg-[#5B3DF5] p-8 text-white [--accent-foreground:#15133D] [--accent-strong:#BDE63F] [--accent:var(--lime)] sm:p-10">
+        <section className="min-w-0 flex-[999_1_560px] rounded-[2rem] bg-foreground p-8 text-white [--accent-foreground:var(--lime-foreground)] [--accent-strong:#BDE63F] [--accent:var(--lime)] sm:p-10">
           <p className="inline-flex rounded-full bg-white/20 px-3.5 py-1.5 text-[13px] font-bold">Halo, {home.name}</p>
           <h1 className="mt-5 text-4xl leading-[1.05] sm:text-5xl">{next ? next.title : "Belum ada saran latihan"}</h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-white/85">
